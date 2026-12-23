@@ -1,0 +1,21 @@
+{
+  "name": "رحلة - تعلّم والعب",
+  "short_name": "رحلة",
+  "description": "رحلة تعلّم ممتعة للأطفال: برمجة، ألعاب، عربية، إنجليزية، قرآن ورسم.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/kids-app/",
+  "scope": "/kids-app/",
+  "id": "/kids-app/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#F9F5FF",
+  "theme_color": "#6C4DF6",
+  "categories": ["education", "kids"],
+  "icons": [
+    { "src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

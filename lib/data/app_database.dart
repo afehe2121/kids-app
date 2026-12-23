@@ -1,0 +1,100 @@
+import 'package:sembast/sembast.dart';
+import 'package:sembast_web/sembast_web.dart';
+
+import 'models.dart';
+
+/// Progress lives in the browser's IndexedDB, one store per concern.
+/// Every write is small and immediate, so a step is never lost.
+class AppDatabase {
+  Database? _db;
+
+  final _children = stringMapStoreFactory.store('children');
+  final _progress = stringMapStoreFactory.store('progress');
+  final _settings = stringMapStoreFactory.store('settings');
+
+  Database get db {
+    final d = _db;
+    if (d == null) throw StateError('database not open');
+    return d;
+  }
+
+  Future<void> open() async {
+    _db ??= await databaseFactoryWeb.openDatabase('rihla.db');
+  }
+
+  // --- children -----------------------------------------------------------
+  Future<List<Child>> loadChildren() async {
+    final rows = await _children.find(db, finder: Finder(sortOrders: [SortOrder('createdAt')]));
+    return rows.map((r) => Child.fromMap(r.key, r.value)).toList();
+  }
+
+  Future<void> saveChild(Child child) => _children.record(child.id).put(db, child.toMap());
+
+  Future<void> deleteChild(String id) async {
+    await _children.record(id).delete(db);
+    await _progress.record(id).delete(db);
+  }
+
+  // --- progress -----------------------------------------------------------
+  Future<ChildProgress?> loadProgress(String childId) async {
+    final m = await _progress.record(childId).get(db);
+    return m == null ? null : ChildProgress.fromMap(childId, m);
+  }
+
+  Future<void> saveProgress(ChildProgress progress) =>
+      _progress.record(progress.childId).put(db, progress.toMap());
+
+  Future<void> deleteProgress(String childId) => _progress.record(childId).delete(db);
+
+  // --- settings -----------------------------------------------------------
+  Future<AppSettings> loadSettings() async =>
+      AppSettings.fromMap(await _settings.record('app').get(db));
+
+  Future<void> saveSettings(AppSettings settings) =>
+      _settings.record('app').put(db, settings.toMap());
+
+  // --- backup -------------------------------------------------------------
+  Future<Map<String, Object?>> exportAll() async {
+    final kids = await _children.find(db);
+    final progs = await _progress.find(db);
+    final settings = await loadSettings();
+    return {
+      'app': 'rihla',
+      'schema': 1,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'settings': settings.toMap(),
+      'children': [
+        for (final r in kids) {'id': r.key, ...r.value},
+      ],
+      'progress': [
+        for (final r in progs) {'id': r.key, ...r.value},
+      ],
+    };
+  }
+
+  /// Replaces everything with the contents of an exported file.
+  Future<void> importAll(Map<String, Object?> data) async {
+    final kids = (data['children'] as List?) ?? const [];
+    final progs = (data['progress'] as List?) ?? const [];
+    final settings = data['settings'] as Map?;
+
+    await _children.delete(db);
+    await _progress.delete(db);
+
+    for (final item in kids) {
+      final map = Map<String, Object?>.from(item as Map);
+      final id = map.remove('id')?.toString();
+      if (id == null) continue;
+      await _children.record(id).put(db, map);
+    }
+    for (final item in progs) {
+      final map = Map<String, Object?>.from(item as Map);
+      final id = map.remove('id')?.toString();
+      if (id == null) continue;
+      await _progress.record(id).put(db, map);
+    }
+    if (settings != null) {
+      await _settings.record('app').put(db, Map<String, Object?>.from(settings));
+    }
+  }
+}
