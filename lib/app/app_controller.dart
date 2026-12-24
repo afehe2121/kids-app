@@ -9,25 +9,40 @@ import '../core/theme.dart';
 import '../data/app_database.dart';
 import '../data/models.dart';
 import '../data/web_io.dart';
+import '../services/guardian_auth.dart';
 import '../services/speech_service.dart';
 
-enum AppScreen { boot, welcome, setup, picker, home, section, station }
+enum AppScreen { boot, role, guardianSignIn, users, welcome, setup, picker, home, section, station }
 
 /// Progress for a profile that is still being created is kept under this id,
 /// so a half-finished setup survives a closed tab.
 const String kDraftProgressId = '__draft__';
 
 class AppController extends ChangeNotifier {
-  AppController({required this.db, required this.speech});
+  AppController({required this.db, required this.speech, required this.auth});
 
   final AppDatabase db;
   final SpeechService speech;
+
+  /// The seam to whoever proves who the guardian is. Today a local stub.
+  final GuardianAuth auth;
 
   AppScreen screen = AppScreen.boot;
   bool isArabic = true;
   bool soundOn = true;
   List<Child> children = const [];
   Child? activeChild;
+  GuardianAccount? guardian;
+  List<GuardianAccount> guardianAccounts = const [];
+  String? authError;
+  bool authBusy = false;
+  bool signUpMode = false;
+  bool _setupReturnsToUsers = false;
+
+  /// The guardian area is unlocked only for this visit. Leaving it or signing
+  /// out locks it again, so the password is asked every time a child hands the
+  /// tablet over.
+  bool guardianUnlocked = false;
   ChildProgress? progress;
   SectionDef? currentSection;
   String? currentStationId;
@@ -60,11 +75,17 @@ class AppController extends ChangeNotifier {
     isArabic = settings.isArabic;
     soundOn = settings.soundOn;
     children = await db.loadChildren();
+    guardianAccounts = await auth.knownAccounts();
+    guardian = await auth.current();
     final activeId = settings.activeChildId;
     activeChild = activeId == null ? null : childById(activeId);
     await _restoreLocation();
     notifyListeners();
   }
+
+  /// A shared tablet asks who is holding it; a tablet with one child and no
+  /// guardian account opens straight into that child's place.
+  bool get needsRoleChoice => guardianAccounts.isNotEmpty || children.length > 1;
 
   Future<void> _restoreLocation() async {
     final draft = await db.loadProgress(kDraftProgressId);
@@ -77,18 +98,29 @@ class AppController extends ChangeNotifier {
       screen = AppScreen.setup;
       return;
     }
-    if (activeChild != null) {
-      progress = await db.loadProgress(activeChild!.id);
-      final section = sectionById(progress?.lastSection);
-      if (progress?.lastScreen == 'section' && section != null) {
-        currentSection = section;
-        screen = AppScreen.section;
-        return;
-      }
-      screen = AppScreen.home;
+    if (needsRoleChoice) {
+      screen = AppScreen.role;
       return;
     }
-    screen = children.isEmpty ? AppScreen.welcome : AppScreen.picker;
+    await _resumeChild();
+  }
+
+  /// Put the child back exactly where they stopped: mid-section if they were
+  /// mid-section, otherwise the sections home.
+  Future<void> _resumeChild() async {
+    final child = activeChild;
+    if (child == null) {
+      screen = children.isEmpty ? AppScreen.welcome : AppScreen.picker;
+      return;
+    }
+    progress = await db.loadProgress(child.id);
+    final section = sectionById(progress?.lastSection);
+    if (progress?.lastScreen == 'section' && section != null) {
+      currentSection = section;
+      screen = AppScreen.section;
+      return;
+    }
+    screen = AppScreen.home;
   }
 
   // --- child setup --------------------------------------------------------
@@ -179,7 +211,8 @@ class AppController extends ChangeNotifier {
     setupStep = 0;
     draftName = '';
     draftAge = null;
-    screen = AppScreen.home;
+    screen = _setupReturnsToUsers ? AppScreen.users : AppScreen.home;
+    _setupReturnsToUsers = false;
     notifyListeners();
   }
 
@@ -208,7 +241,10 @@ class AppController extends ChangeNotifier {
     draftName = '';
     draftAge = null;
     setupStep = 0;
-    screen = children.isEmpty ? AppScreen.welcome : AppScreen.picker;
+    screen = _setupReturnsToUsers
+        ? AppScreen.users
+        : (children.isEmpty ? AppScreen.welcome : AppScreen.picker);
+    _setupReturnsToUsers = false;
     notifyListeners();
   }
 
@@ -314,7 +350,7 @@ class AppController extends ChangeNotifier {
     await db.saveSettings(
       AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: child.id),
     );
-    screen = AppScreen.home;
+    await _resumeChild();
     notifyListeners();
   }
 
@@ -330,7 +366,9 @@ class AppController extends ChangeNotifier {
       activeChild = null;
       progress = null;
       await db.saveSettings(AppSettings(isArabic: isArabic, soundOn: soundOn));
-      screen = children.isEmpty ? AppScreen.welcome : AppScreen.picker;
+      if (screen != AppScreen.users) {
+        screen = children.isEmpty ? AppScreen.welcome : AppScreen.picker;
+      }
     }
     notifyListeners();
   }
@@ -343,6 +381,135 @@ class AppController extends ChangeNotifier {
     progress = p;
     await db.saveProgress(p);
     notifyListeners();
+  }
+
+  // --- who is using it ----------------------------------------------------
+  void chooseChild() {
+    screen = AppScreen.picker;
+    notifyListeners();
+    speakKey('speakWho');
+  }
+
+  void chooseGuardian() {
+    if (guardian != null && guardianUnlocked) {
+      screen = AppScreen.users;
+    } else {
+      authError = null;
+      authBusy = false;
+      signUpMode = false;
+      screen = AppScreen.guardianSignIn;
+    }
+    notifyListeners();
+  }
+
+  void openUsers() {
+    if (guardian != null && guardianUnlocked) {
+      screen = AppScreen.users;
+    } else {
+      authError = null;
+      authBusy = false;
+      signUpMode = false;
+      screen = AppScreen.guardianSignIn;
+    }
+    notifyListeners();
+  }
+
+  void backFromUsers() {
+    guardianUnlocked = false;
+    if (activeChild != null) {
+      screen = AppScreen.home;
+    } else {
+      screen = children.isEmpty ? AppScreen.welcome : AppScreen.picker;
+    }
+    notifyListeners();
+  }
+
+  void backFromSignIn() {
+    screen = guardian == null && !needsRoleChoice ? AppScreen.home : AppScreen.role;
+    notifyListeners();
+  }
+
+  void setAuthError(String? code) {
+    authError = code;
+    notifyListeners();
+  }
+
+  void toggleSignUpMode() {
+    signUpMode = !signUpMode;
+    authError = null;
+    notifyListeners();
+  }
+
+  Future<bool> signInGuardian(String email, String password) async {
+    authBusy = true;
+    authError = null;
+    notifyListeners();
+    try {
+      guardian = await auth.signIn(email: email, password: password);
+      guardianAccounts = await auth.knownAccounts();
+      authBusy = false;
+      guardianUnlocked = true;
+      screen = AppScreen.users;
+      notifyListeners();
+      return true;
+    } on AuthFailure catch (f) {
+      authBusy = false;
+      authError = f.code;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      authBusy = false;
+      authError = 'networkError';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> signUpGuardian(String email, String password) async {
+    authBusy = true;
+    authError = null;
+    notifyListeners();
+    try {
+      guardian = await auth.signUp(email: email, password: password);
+      guardianAccounts = await auth.knownAccounts();
+      authBusy = false;
+      signUpMode = false;
+      guardianUnlocked = true;
+      screen = AppScreen.users;
+      notifyListeners();
+      return true;
+    } on AuthFailure catch (f) {
+      authBusy = false;
+      authError = f.code;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      authBusy = false;
+      authError = 'networkError';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> signOutGuardian() async {
+    await auth.signOut();
+    guardian = null;
+    guardianUnlocked = false;
+    screen = AppScreen.role;
+    notifyListeners();
+  }
+
+  // --- users --------------------------------------------------------------
+  Future<void> updateChild(Child updated) async {
+    await db.saveChild(updated);
+    children = await db.loadChildren();
+    if (activeChild?.id == updated.id) activeChild = childById(updated.id);
+    notifyListeners();
+  }
+
+  void startNewChildForGuardian() {
+    _setupReturnsToUsers = true;
+    startNewChild();
   }
 
   // --- settings -----------------------------------------------------------

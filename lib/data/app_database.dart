@@ -11,6 +11,8 @@ class AppDatabase {
   final _children = stringMapStoreFactory.store('children');
   final _progress = stringMapStoreFactory.store('progress');
   final _settings = stringMapStoreFactory.store('settings');
+  final _guardians = stringMapStoreFactory.store('guardians');
+  final _auth = stringMapStoreFactory.store('auth');
 
   Database get db {
     final d = _db;
@@ -52,6 +54,36 @@ class AppDatabase {
 
   Future<void> saveSettings(AppSettings settings) =>
       _settings.record('app').put(db, settings.toMap());
+
+  // --- guardians ----------------------------------------------------------
+  /// Guardian accounts stay out of the progress export on purpose: that file is
+  /// a child's progress, not a copy of the grown-up's account.
+  Future<List<Map<String, Object?>>> loadGuardians() async {
+    final rows = await _guardians.find(db, finder: Finder(sortOrders: [SortOrder('createdAt')]));
+    return [
+      for (final r in rows) {'email': r.key, ...r.value},
+    ];
+  }
+
+  Future<void> saveGuardian(Map<String, Object?> account) async {
+    final email = account['email']?.toString();
+    if (email == null) return;
+    final map = Map<String, Object?>.from(account)..remove('email');
+    await _guardians.record(email).put(db, map);
+  }
+
+  Future<String?> loadGuardianSession() async {
+    final row = await _auth.record('session').get(db);
+    return row?['email']?.toString();
+  }
+
+  Future<void> saveGuardianSession(String? email) async {
+    if (email == null) {
+      await _auth.record('session').delete(db);
+      return;
+    }
+    await _auth.record('session').put(db, {'email': email});
+  }
 
   // --- backup -------------------------------------------------------------
   Future<Map<String, Object?>> exportAll() async {

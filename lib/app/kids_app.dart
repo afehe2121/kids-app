@@ -3,10 +3,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/theme.dart';
 import '../ui/child_setup_screen.dart';
+import '../ui/guardian_sign_in_screen.dart';
 import '../ui/home_screen.dart';
 import '../ui/profile_picker_screen.dart';
+import '../ui/role_choice_screen.dart';
 import '../ui/section_screen.dart';
 import '../ui/station_screen.dart';
+import '../ui/users_screen.dart';
 import '../ui/splash_screen.dart';
 import '../ui/welcome_screen.dart';
 import '../ui/widgets/app_background.dart';
@@ -57,6 +60,17 @@ class RootView extends StatelessWidget {
     final c = AppScope.of(context);
     final Widget page = switch (c.screen) {
       AppScreen.boot => const SplashScreen(),
+      AppScreen.role => RoleChoiceScreen(
+          l: c.l10n,
+          soundOn: c.soundOn,
+          onChild: c.chooseChild,
+          onGuardian: c.chooseGuardian,
+          onToggleLanguage: () => c.setLanguage(!c.isArabic),
+          onToggleSound: c.toggleSound,
+          onListen: () => c.speakKey('speakWho'),
+        ),
+      AppScreen.guardianSignIn => const GuardianSignInScreen(),
+      AppScreen.users => const UsersScreen(),
       AppScreen.welcome => const WelcomeScreen(),
       AppScreen.setup => const ChildSetupScreen(),
       AppScreen.picker => const ProfilePickerScreen(),

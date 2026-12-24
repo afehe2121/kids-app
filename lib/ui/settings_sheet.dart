@@ -114,6 +114,15 @@ class SettingsSheet extends StatelessWidget {
                     },
                   ),
                   _Row(
+                    icon: Icons.manage_accounts_rounded,
+                    color: AppColors.purple,
+                    title: l.t('users'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      c.openUsers();
+                    },
+                  ),
+                  _Row(
                     icon: Icons.people_alt_rounded,
                     color: AppColors.coral,
                     title: l.t('switchChild'),
@@ -143,7 +152,7 @@ class SettingsSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          '${l.t('version')} 0.1.0',
+                          '${l.t('version')} 0.3.0',
                           style: const TextStyle(fontSize: 14, color: AppColors.inkSoft),
                         ),
                       ],
