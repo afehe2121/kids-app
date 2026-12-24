@@ -1,0 +1,560 @@
+import 'package:flutter/material.dart';
+
+import '../app/app_controller.dart';
+import '../app/app_scope.dart';
+import '../content/curriculum.dart';
+import '../core/l10n.dart';
+import '../core/theme.dart';
+import 'widgets/big_button.dart';
+
+enum _Dir { north, south, east, west }
+
+extension _DirMove on _Dir {
+  int get dx => switch (this) {
+        _Dir.east => 1,
+        _Dir.west => -1,
+        _ => 0,
+      };
+  int get dy => switch (this) {
+        _Dir.south => 1,
+        _Dir.north => -1,
+        _ => 0,
+      };
+  IconData get icon => switch (this) {
+        _Dir.north => Icons.north_rounded,
+        _Dir.south => Icons.south_rounded,
+        _Dir.east => Icons.east_rounded,
+        _Dir.west => Icons.west_rounded,
+      };
+}
+
+/// A station: plan a short program of arrows, then run it and watch the robot.
+/// Completion is reaching the star.
+class StationScreen extends StatefulWidget {
+  const StationScreen({super.key});
+
+  @override
+  State<StationScreen> createState() => _StationScreenState();
+}
+
+class _StationScreenState extends State<StationScreen> {
+  final List<_Dir> _program = [];
+  GridPoint? _pos;
+  bool _running = false;
+  bool _bumped = false;
+  int _runs = 0;
+  String? _stationId;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final c = AppScope.of(context);
+    if (_stationId != c.currentStationId) {
+      _stationId = c.currentStationId;
+      _program.clear();
+      _pos = null;
+      _running = false;
+      _bumped = false;
+      _runs = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final l = c.l10n;
+    final section = c.currentSection;
+    final station = section == null ? null : stationById(section, c.currentStationId);
+    if (section == null || station == null) return const SizedBox.shrink();
+
+    final puzzle = station.puzzle;
+    if (puzzle == null) {
+      return _shell(
+        c: c,
+        l: l,
+        section: section,
+        station: station,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 72, color: section.color),
+              const SizedBox(height: 16),
+              Text(l.t('comingSoon'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(l.t('comingSoonBody'), style: const TextStyle(fontSize: 18, color: AppColors.inkSoft)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final pos = _pos ?? puzzle.start;
+    return _shell(
+      c: c,
+      l: l,
+      section: section,
+      station: station,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 5,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l.t(station.hintKey ?? 'hintProg1'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
+                  ),
+                  const SizedBox(height: 14),
+                  _Board(puzzle: puzzle, pos: pos, accent: section.color, bumped: _bumped),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            flex: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l.t('program'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                SizedBox(height: 82, child: _ProgramStrip(program: _program, accent: section.color)),
+                const SizedBox(height: 18),
+                _Palette(
+                  accent: section.color,
+                  enabled: !_running,
+                  onAdd: (d) => setState(() {
+                    _program.add(d);
+                    _bumped = false;
+                  }),
+                ),
+                const Spacer(),
+                Row(
+                  children: [
+                    _SmallButton(
+                      label: l.t('undo'),
+                      icon: Icons.undo_rounded,
+                      onTap: _running || _program.isEmpty
+                          ? null
+                          : () => setState(() {
+                                _program.removeLast();
+                                _bumped = false;
+                              }),
+                    ),
+                    const SizedBox(width: 10),
+                    _SmallButton(
+                      label: l.t('clear'),
+                      icon: Icons.delete_sweep_rounded,
+                      onTap: _running || _program.isEmpty
+                          ? null
+                          : () => setState(() {
+                                _program.clear();
+                                _pos = null;
+                                _bumped = false;
+                              }),
+                    ),
+                    const Spacer(),
+                    BigButton(
+                      label: l.t('run'),
+                      icon: Icons.play_arrow_rounded,
+                      width: 168,
+                      height: 66,
+                      color: section.color,
+                      enabled: !_running && _program.isNotEmpty,
+                      onTap: () => _run(c, station, puzzle),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _shell({
+    required AppController c,
+    required L10n l,
+    required SectionDef section,
+    required StationDef station,
+    required Widget child,
+  }) {
+    final stars = c.recordFor(station.id).stars;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleIconButton(icon: Icons.arrow_back_rounded, onTap: c.backToSection),
+                const SizedBox(width: 16),
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: section.color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(section.icon, color: section.color, size: 26),
+                ),
+                const SizedBox(width: 14),
+                Text(l.t(station.titleKey), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                const Spacer(),
+                for (var i = 0; i < 3; i++)
+                  Icon(
+                    i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                    color: i < stars ? AppColors.sun : AppColors.inkSoft.withValues(alpha: 0.35),
+                    size: 28,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(34),
+                  boxShadow: [
+                    BoxShadow(
+                      color: section.color.withValues(alpha: 0.12),
+                      blurRadius: 28,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.all(22),
+                child: child,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _run(AppController c, StationDef station, Puzzle puzzle) async {
+    if (_running || _program.isEmpty) return;
+    setState(() {
+      _running = true;
+      _bumped = false;
+      _runs += 1;
+    });
+    await c.recordAttempt(station);
+
+    var pos = puzzle.start;
+    var blocked = false;
+    var reached = false;
+    setState(() => _pos = pos);
+
+    for (final step in _program) {
+      final next = GridPoint(pos.x + step.dx, pos.y + step.dy);
+      if (!puzzle.inside(next) || puzzle.isWall(next)) {
+        blocked = true;
+        break;
+      }
+      pos = next;
+      setState(() => _pos = pos);
+      await Future<void>.delayed(const Duration(milliseconds: 420));
+      if (pos == puzzle.goal) {
+        reached = true;
+        break;
+      }
+    }
+
+    if (blocked || !reached) {
+      setState(() {
+        _running = false;
+        _bumped = true;
+        _pos = null;
+      });
+      c.speakKey('bumped');
+      return;
+    }
+
+    final stars = _runs <= 1 ? 3 : (_runs == 2 ? 2 : 1);
+    await c.completeStation(station, stars: stars);
+    setState(() => _running = false);
+    if (!mounted) return;
+    await _showSuccess(c, station, stars);
+  }
+
+  Future<void> _showSuccess(AppController c, StationDef station, int stars) async {
+    final l = c.l10n;
+    final section = c.currentSection!;
+    final next = c.nextStationAfter(section, station);
+    c.speakKey('great');
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Dialog(
+        child: Container(
+          width: 460,
+          padding: const EdgeInsets.fromLTRB(28, 32, 28, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(
+                        i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                        size: 52,
+                        color: i < stars ? AppColors.sun : AppColors.inkSoft.withValues(alpha: 0.3),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(l.t('great'), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(
+                next == null ? l.t('stationDone') : l.t('nextUnlocked'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, color: AppColors.inkSoft, height: 1.5),
+              ),
+              const SizedBox(height: 24),
+              if (next != null)
+                BigButton(
+                  label: l.t('nextStation'),
+                  width: 300,
+                  height: 68,
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    c.openStation(next);
+                  },
+                )
+              else
+                BigButton(
+                  label: l.t('backToSection'),
+                  width: 300,
+                  height: 68,
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    c.backToSection();
+                  },
+                ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  c.backToSection();
+                },
+                child: Text(
+                  l.t('backToSection'),
+                  style: const TextStyle(fontSize: 17, color: AppColors.inkSoft),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Board extends StatelessWidget {
+  const _Board({required this.puzzle, required this.pos, required this.accent, required this.bumped});
+
+  final Puzzle puzzle;
+  final GridPoint pos;
+  final Color accent;
+  final bool bumped;
+
+  @override
+  Widget build(BuildContext context) {
+    const cell = 84.0;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF6F3FF),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: bumped ? AppColors.coral : Colors.transparent, width: 3),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var y = 0; y < puzzle.rows; y++)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var x = 0; x < puzzle.cols; x++)
+                    _Cell(
+                      size: cell,
+                      wall: puzzle.isWall(GridPoint(x, y)),
+                      goal: puzzle.goal == GridPoint(x, y),
+                      robot: pos == GridPoint(x, y),
+                      accent: accent,
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell({required this.size, required this.wall, required this.goal, required this.robot, required this.accent});
+
+  final double size;
+  final bool wall;
+  final bool goal;
+  final bool robot;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      margin: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: wall ? const Color(0xFFE2DDF0) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: wall ? const Color(0xFFCFC7E4) : const Color(0xFFEDE8FA), width: 2),
+      ),
+      child: Center(
+        child: robot
+            ? Container(
+                width: size * 0.66,
+                height: size * 0.66,
+                decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                child: Icon(Icons.smart_toy_rounded, color: Colors.white, size: size * 0.42),
+              )
+            : goal
+                ? Icon(Icons.star_rounded, color: AppColors.sun, size: size * 0.55)
+                : wall
+                    ? Icon(Icons.block_rounded, color: const Color(0xFFB7ADD2), size: size * 0.4)
+                    : null,
+      ),
+    );
+  }
+}
+
+class _ProgramStrip extends StatelessWidget {
+  const _ProgramStrip({required this.program, required this.accent});
+
+  final List<_Dir> program;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF6F3FF),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final d in program)
+              Container(
+                width: 50,
+                height: 50,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(d.icon, color: Colors.white, size: 26),
+              ),
+            if (program.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '...',
+                  style: TextStyle(fontSize: 26, color: AppColors.inkSoft.withValues(alpha: 0.5)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Palette extends StatelessWidget {
+  const _Palette({required this.accent, required this.enabled, required this.onAdd});
+
+  final Color accent;
+  final bool enabled;
+  final void Function(_Dir dir) onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final d in [_Dir.west, _Dir.north, _Dir.south, _Dir.east])
+          GestureDetector(
+            onTap: enabled ? () => onAdd(d) : null,
+            child: Opacity(
+              opacity: enabled ? 1 : 0.45,
+              child: Container(
+                width: 70,
+                height: 70,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: accent.withValues(alpha: 0.35), width: 2),
+                ),
+                child: Icon(d.icon, color: accent, size: 34),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SmallButton extends StatelessWidget {
+  const _SmallButton({required this.label, required this.icon, this.onTap});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return GestureDetector(
+      onTap: onTap,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.4,
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF2EEFB),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: AppColors.inkSoft),
+              const SizedBox(width: 8),
+              Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.inkSoft)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

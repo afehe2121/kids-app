@@ -2,65 +2,58 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../content/curriculum.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
 
-class Station {
-  const Station({
-    required this.id,
-    required this.icon,
-    required this.color,
-    required this.labelKey,
-  });
-
-  final String id;
-  final IconData icon;
-  final Color color;
-  final String labelKey;
-}
-
-const List<Station> kStations = [
-  Station(id: 'blocks', icon: Icons.extension_rounded, color: AppColors.purple, labelKey: 'stationBlocks'),
-  Station(id: 'engine', icon: Icons.sports_esports_rounded, color: AppColors.sky, labelKey: 'stationEngine'),
-  Station(id: 'lua', icon: Icons.terminal_rounded, color: AppColors.mint, labelKey: 'stationLua'),
-  Station(id: 'arabic', icon: Icons.menu_book_rounded, color: AppColors.coral, labelKey: 'stationArabic'),
-  Station(id: 'english', icon: Icons.translate_rounded, color: AppColors.sun, labelKey: 'stationEnglish'),
-  Station(id: 'quran', icon: Icons.auto_stories_rounded, color: Color(0xFF9B5DE5), labelKey: 'stationQuran'),
-  Station(id: 'drawing', icon: Icons.palette_rounded, color: AppColors.pink, labelKey: 'stationDrawing'),
-];
-
-/// The winding path of stations. Horizontally scrollable, mirrored for RTL so
-/// the journey starts from the right where Arabic reading starts.
+/// The winding path of one section's stations.
+/// Stations unlock in order: the first is open, each later one waits for the
+/// one before it. Everything the child sees explains that state.
 class JourneyMap extends StatelessWidget {
   const JourneyMap({
     super.key,
     required this.l,
-    required this.lastStation,
+    required this.stations,
+    required this.unlockedAt,
+    required this.isCompleted,
+    required this.starsFor,
     required this.onTap,
+    required this.accent,
   });
 
   final L10n l;
-  final String? lastStation;
-  final void Function(Station station) onTap;
+  final List<StationDef> stations;
+  final bool Function(int index) unlockedAt;
+  final bool Function(String id) isCompleted;
+  final int Function(String id) starsFor;
+  final void Function(int index) onTap;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final h = constraints.maxHeight.isFinite ? constraints.maxHeight : 380.0;
-        final node = (h * 0.26).clamp(80.0, 112.0);
-        final yTop = h * 0.30;
-        final yBottom = h * 0.67;
-        final step = node * 1.95;
-        final edge = node * 1.15;
-        final contentWidth = edge * 2 + step * (kStations.length - 1);
+        final node = (h * 0.24).clamp(76.0, 108.0);
+        final yTop = h * 0.28;
+        final yBottom = h * 0.63;
+        final edge = node * 1.2;
+        final count = stations.length;
+        final maxStep = node * 2.6;
+        final minStep = node * 1.55;
+        final available = math.max(constraints.maxWidth - edge * 2, node);
+        final rawStep = count > 1 ? available / (count - 1) : 0.0;
+        final step = rawStep.clamp(minStep, maxStep);
+        final usedWidth = edge * 2 + step * (count - 1);
+        final leftPad = math.max((constraints.maxWidth - usedWidth) / 2, 0.0);
+        final contentWidth = math.max(constraints.maxWidth, usedWidth);
 
         double centerX(int i) => l.isArabic
-            ? contentWidth - edge - i * step
-            : edge + i * step;
+            ? contentWidth - leftPad - edge - i * step
+            : leftPad + edge + i * step;
 
         final centers = [
-          for (var i = 0; i < kStations.length; i++)
+          for (var i = 0; i < stations.length; i++)
             Offset(centerX(i), i.isEven ? yTop : yBottom),
         ];
 
@@ -73,35 +66,44 @@ class JourneyMap extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Positioned.fill(
-                  child: CustomPaint(painter: _PathPainter(centers)),
-                ),
-                for (var i = 0; i < kStations.length; i++) ...[
+                Positioned.fill(child: CustomPaint(painter: _PathPainter(centers))),
+                for (var i = 0; i < stations.length; i++) ...[
                   Positioned(
                     left: centers[i].dx - node / 2,
                     top: centers[i].dy - node / 2,
                     child: _StationNode(
-                      station: kStations[i],
+                      station: stations[i],
                       size: node,
-                      highlighted: lastStation == kStations[i].id,
-                      onTap: () => onTap(kStations[i]),
+                      unlocked: unlockedAt(i),
+                      completed: isCompleted(stations[i].id),
+                      accent: accent,
+                      onTap: () => onTap(i),
                     ),
                   ),
                   Positioned(
                     left: centers[i].dx - 100,
-                    top: centers[i].dy + node / 2 + 8,
+                    top: centers[i].dy + node / 2 + 6,
                     width: 200,
-                    child: Text(
-                      l.t(kStations[i].labelKey),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: node * 0.155,
-                        fontWeight: FontWeight.w700,
-                        height: 1.15,
-                        color: lastStation == kStations[i].id ? kStations[i].color : AppColors.ink,
-                      ),
+                    child: Column(
+                      children: [
+                        Text(
+                          l.t(stations[i].titleKey),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: node * 0.155,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                            color: unlockedAt(i) ? AppColors.ink : AppColors.inkSoft,
+                          ),
+                        ),
+                        if (isCompleted(stations[i].id))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: _Stars(count: starsFor(stations[i].id), size: node * 0.13),
+                          ),
+                      ],
                     ),
                   ),
                 ],
@@ -114,17 +116,43 @@ class JourneyMap extends StatelessWidget {
   }
 }
 
+class _Stars extends StatelessWidget {
+  const _Stars({required this.count, required this.size});
+
+  final int count;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < 3; i++)
+          Icon(
+            i < count ? Icons.star_rounded : Icons.star_outline_rounded,
+            size: size,
+            color: i < count ? AppColors.sun : AppColors.inkSoft.withValues(alpha: 0.35),
+          ),
+      ],
+    );
+  }
+}
+
 class _StationNode extends StatefulWidget {
   const _StationNode({
     required this.station,
     required this.size,
-    required this.highlighted,
+    required this.unlocked,
+    required this.completed,
+    required this.accent,
     required this.onTap,
   });
 
-  final Station station;
+  final StationDef station;
   final double size;
-  final bool highlighted;
+  final bool unlocked;
+  final bool completed;
+  final Color accent;
   final VoidCallback onTap;
 
   @override
@@ -137,6 +165,16 @@ class _StationNodeState extends State<_StationNode> {
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
+    final Color color = widget.completed
+        ? widget.accent
+        : widget.unlocked
+            ? widget.accent.withValues(alpha: 0.85)
+            : AppColors.inkSoft.withValues(alpha: 0.45);
+    final IconData icon = switch (widget.station.kind) {
+      ActivityKind.sequence => Icons.smart_toy_rounded,
+      ActivityKind.comingSoon => Icons.auto_awesome_rounded,
+    };
+
     return GestureDetector(
       onTapDown: (_) => setState(() => _down = true),
       onTapCancel: () => setState(() => _down = false),
@@ -153,23 +191,22 @@ class _StationNodeState extends State<_StationNode> {
               height: s,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white,
-                border: Border.all(
-                  color: widget.highlighted
-                      ? widget.station.color
-                      : widget.station.color.withValues(alpha: 0.45),
-                  width: widget.highlighted ? 6 : 4,
-                ),
+                color: widget.completed ? color : Colors.white,
+                border: Border.all(color: color, width: widget.completed ? 5 : 4),
                 boxShadow: [
                   BoxShadow(
-                    color: widget.station.color.withValues(alpha: widget.highlighted ? 0.38 : 0.20),
-                    blurRadius: widget.highlighted ? 30 : 18,
+                    color: color.withValues(alpha: widget.unlocked ? 0.28 : 0.10),
+                    blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
                 ],
               ),
               child: Center(
-                child: Icon(widget.station.icon, size: s * 0.46, color: widget.station.color),
+                child: Icon(
+                  icon,
+                  size: s * 0.44,
+                  color: widget.completed ? Colors.white : color,
+                ),
               ),
             ),
             Positioned(
@@ -179,11 +216,27 @@ class _StationNodeState extends State<_StationNode> {
                 width: s * 0.30,
                 height: s * 0.30,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF2EEFB),
+                  color: widget.completed
+                      ? AppColors.mint
+                      : widget.unlocked
+                          ? const Color(0xFFF2EEFB)
+                          : const Color(0xFFE4E1EE),
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
                 ),
-                child: Icon(Icons.lock_rounded, size: s * 0.15, color: AppColors.inkSoft),
+                child: Icon(
+                  widget.completed
+                      ? Icons.check_rounded
+                      : widget.unlocked
+                          ? Icons.play_arrow_rounded
+                          : Icons.lock_rounded,
+                  size: s * 0.16,
+                  color: widget.completed
+                      ? Colors.white
+                      : widget.unlocked
+                          ? widget.accent
+                          : AppColors.inkSoft,
+                ),
               ),
             ),
           ],

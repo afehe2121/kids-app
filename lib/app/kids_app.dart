@@ -5,6 +5,8 @@ import '../core/theme.dart';
 import '../ui/child_setup_screen.dart';
 import '../ui/home_screen.dart';
 import '../ui/profile_picker_screen.dart';
+import '../ui/section_screen.dart';
+import '../ui/station_screen.dart';
 import '../ui/splash_screen.dart';
 import '../ui/welcome_screen.dart';
 import '../ui/widgets/app_background.dart';
@@ -59,6 +61,8 @@ class RootView extends StatelessWidget {
       AppScreen.setup => const ChildSetupScreen(),
       AppScreen.picker => const ProfilePickerScreen(),
       AppScreen.home => const HomeScreen(),
+      AppScreen.section => const SectionScreen(),
+      AppScreen.station => const StationScreen(),
     };
     return Scaffold(
       body: AppBackground(

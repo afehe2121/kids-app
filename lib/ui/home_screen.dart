@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../app/app_controller.dart';
 import '../app/app_scope.dart';
-
+import '../content/curriculum.dart';
 import '../core/theme.dart';
 import 'settings_sheet.dart';
 import 'widgets/avatar_badge.dart';
 import 'widgets/big_button.dart';
-import 'widgets/journey_map.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -19,12 +17,6 @@ class HomeScreen extends StatelessWidget {
     final child = c.activeChild;
     if (child == null) return const SizedBox.shrink();
 
-    final lastId = c.progress?.lastStation;
-    Station? last;
-    for (final s in kStations) {
-      if (s.id == lastId) last = s;
-    }
-
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
@@ -33,10 +25,7 @@ class HomeScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                GestureDetector(
-                  onTap: c.switchChild,
-                  child: AvatarBadge.forChild(child, size: 68),
-                ),
+                GestureDetector(onTap: c.switchChild, child: AvatarBadge.forChild(child, size: 68)),
                 const SizedBox(width: 16),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,10 +36,7 @@ class HomeScreen extends StatelessWidget {
                       style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      l.t('tagline'),
-                      style: const TextStyle(fontSize: 15, color: AppColors.inkSoft),
-                    ),
+                    Text(l.t('tagline'), style: const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
                   ],
                 ),
                 const Spacer(),
@@ -92,76 +78,35 @@ class HomeScreen extends StatelessWidget {
                 ),
               ],
             ),
-            if (last != null) ...[
-              const SizedBox(height: 14),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _ResumeChip(
-                  label: '${l.t('resumeTitle')}: ${l.t(last.labelKey)}',
-                  color: last.color,
-                  onTap: () => showStationDialog(context, c, last!),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(l.t('sections'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                const SizedBox(width: 14),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(l.t('sectionsHint'), style: const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
                 ),
-              ),
-            ],
-            const SizedBox(height: 14),
+              ],
+            ),
+            const SizedBox(height: 12),
             Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(34),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.purple.withValues(alpha: 0.10),
-                      blurRadius: 30,
-                      offset: const Offset(0, 14),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          l.t('journey'),
-                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Text(
-                            l.t('journeyHint'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF2EEFB),
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Text(
-                            l.t('comingSoon'),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.inkSoft,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: JourneyMap(
-                        l: l,
-                        lastStation: lastId,
-                        onTap: (station) => showStationDialog(context, c, station),
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Center(
+                      child: Wrap(
+                        spacing: 18,
+                        runSpacing: 18,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          for (final section in kSections) _SectionCard(section: section),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -172,87 +117,103 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _ResumeChip extends StatelessWidget {
-  const _ResumeChip({required this.label, required this.color, required this.onTap});
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.section});
 
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
+  final SectionDef section;
 
   @override
   Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final l = c.l10n;
+    final done = c.completedCount(section);
+    final total = section.stations.length;
+    final ready = section.stations.any((s) => s.playable);
+
     return GestureDetector(
-      onTap: onTap,
+      onTap: () => c.openSection(section),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        width: 330,
+        height: 168,
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: color.withValues(alpha: 0.35), width: 2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.play_circle_fill_rounded, size: 22, color: color),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: section.color.withValues(alpha: 0.16),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
             ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: section.color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Icon(section.icon, color: section.color, size: 30),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    l.t(section.titleKey),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.15),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            if (ready) ...[
+              Row(
+                children: [
+                  Text(
+                    '$done ${l.t('of')} $total',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: section.color),
+                  ),
+                  const Spacer(),
+                  if (done == total && total > 0)
+                    Icon(Icons.verified_rounded, size: 20, color: section.color),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: total == 0 ? 0 : done / total,
+                  minHeight: 9,
+                  backgroundColor: section.color.withValues(alpha: 0.13),
+                  valueColor: AlwaysStoppedAnimation<Color>(section.color),
+                ),
+              ),
+            ] else
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF2EEFB),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      l.t('stationSoon'),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
-}
-
-/// Every station is honest about its state: built ones open, the rest say so.
-Future<void> showStationDialog(BuildContext context, AppController c, Station station) async {
-  await c.tapStation(station.id);
-  c.speakKey('speakComingSoon');
-  if (!context.mounted) return;
-  final l = c.l10n;
-  await showDialog<void>(
-    context: context,
-    builder: (ctx) => Dialog(
-      child: Container(
-        width: 440,
-        padding: const EdgeInsets.fromLTRB(30, 34, 30, 26),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                color: station.color.withValues(alpha: 0.13),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(station.icon, size: 62, color: station.color),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              l.t(station.labelKey),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              l.t('comingSoonBody'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, color: AppColors.inkSoft, height: 1.5),
-            ),
-            const SizedBox(height: 26),
-            BigButton(
-              label: l.t('done'),
-              width: 220,
-              height: 66,
-              color: station.color,
-              onTap: () => Navigator.of(ctx).pop(),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../content/curriculum.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/app_database.dart';
@@ -10,7 +11,7 @@ import '../data/models.dart';
 import '../data/web_io.dart';
 import '../services/speech_service.dart';
 
-enum AppScreen { boot, welcome, setup, picker, home }
+enum AppScreen { boot, welcome, setup, picker, home, section, station }
 
 /// Progress for a profile that is still being created is kept under this id,
 /// so a half-finished setup survives a closed tab.
@@ -28,6 +29,8 @@ class AppController extends ChangeNotifier {
   List<Child> children = const [];
   Child? activeChild;
   ChildProgress? progress;
+  SectionDef? currentSection;
+  String? currentStationId;
 
   int setupStep = 0;
   String draftName = '';
@@ -76,6 +79,12 @@ class AppController extends ChangeNotifier {
     }
     if (activeChild != null) {
       progress = await db.loadProgress(activeChild!.id);
+      final section = sectionById(progress?.lastSection);
+      if (progress?.lastScreen == 'section' && section != null) {
+        currentSection = section;
+        screen = AppScreen.section;
+        return;
+      }
       screen = AppScreen.home;
       return;
     }
@@ -201,6 +210,101 @@ class AppController extends ChangeNotifier {
     setupStep = 0;
     screen = children.isEmpty ? AppScreen.welcome : AppScreen.picker;
     notifyListeners();
+  }
+
+
+  // --- sections and stations ---------------------------------------------
+  StationRecord recordFor(String stationId) =>
+      progress?.stations[stationId] ?? const StationRecord(completed: false);
+
+  bool isCompleted(String stationId) => recordFor(stationId).completed;
+
+  bool isUnlocked(SectionDef section, int index) =>
+      index == 0 || isCompleted(section.stations[index - 1].id);
+
+  int completedCount(SectionDef section) =>
+      section.stations.where((s) => isCompleted(s.id)).length;
+
+  int totalStars(SectionDef section) =>
+      section.stations.fold(0, (sum, s) => sum + recordFor(s.id).stars);
+
+  Future<void> openSection(SectionDef section) async {
+    currentSection = section;
+    currentStationId = null;
+    screen = AppScreen.section;
+    notifyListeners();
+    await _saveLocation('section', sectionId: section.id);
+  }
+
+  Future<void> openStation(StationDef station) async {
+    currentStationId = station.id;
+    screen = AppScreen.station;
+    notifyListeners();
+    await _saveLocation('station', sectionId: currentSection?.id, stationId: station.id);
+    speakKey('speakStation');
+  }
+
+  Future<void> backToSection() async {
+    currentStationId = null;
+    screen = currentSection == null ? AppScreen.home : AppScreen.section;
+    notifyListeners();
+    await _saveLocation(currentSection == null ? 'home' : 'section', sectionId: currentSection?.id);
+  }
+
+  Future<void> backToHome() async {
+    currentSection = null;
+    currentStationId = null;
+    screen = AppScreen.home;
+    notifyListeners();
+    await _saveLocation('home');
+  }
+
+  Future<void> _saveLocation(String where, {String? sectionId, String? stationId}) async {
+    final child = activeChild;
+    if (child == null) return;
+    final base = progress ?? ChildProgress(childId: child.id, lastScreen: 'home');
+    progress = base.copyWith(
+      lastScreen: where,
+      lastSection: sectionId,
+      lastStation: stationId ?? base.lastStation,
+      updatedAt: DateTime.now(),
+    );
+    await db.saveProgress(progress!);
+  }
+
+  Future<void> recordAttempt(StationDef station) async {
+    final child = activeChild;
+    if (child == null) return;
+    final base = progress ?? ChildProgress(childId: child.id, lastScreen: 'home');
+    final rec = recordFor(station.id);
+    final updated = Map<String, StationRecord>.from(base.stations)
+      ..[station.id] = rec.copyWith(attempts: rec.attempts + 1);
+    progress = base.copyWith(stations: updated, updatedAt: DateTime.now());
+    await db.saveProgress(progress!);
+    notifyListeners();
+  }
+
+  Future<void> completeStation(StationDef station, {required int stars}) async {
+    final child = activeChild;
+    if (child == null) return;
+    final base = progress ?? ChildProgress(childId: child.id, lastScreen: 'home');
+    final rec = recordFor(station.id);
+    final updated = Map<String, StationRecord>.from(base.stations)
+      ..[station.id] = rec.copyWith(
+        completed: true,
+        stars: stars > rec.stars ? stars : rec.stars,
+        attempts: rec.attempts + 1,
+        completedAt: DateTime.now(),
+      );
+    progress = base.copyWith(stations: updated, updatedAt: DateTime.now());
+    await db.saveProgress(progress!);
+    notifyListeners();
+  }
+
+  StationDef? nextStationAfter(SectionDef section, StationDef station) {
+    final index = section.stations.indexWhere((s) => s.id == station.id);
+    if (index < 0 || index + 1 >= section.stations.length) return null;
+    return section.stations[index + 1];
   }
 
   // --- children -----------------------------------------------------------

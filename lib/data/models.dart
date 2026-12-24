@@ -75,6 +75,43 @@ class Child {
       );
 }
 
+/// How a child did on one station.
+class StationRecord {
+  const StationRecord({
+    required this.completed,
+    this.attempts = 0,
+    this.stars = 0,
+    this.completedAt,
+  });
+
+  final bool completed;
+  final int attempts;
+  final int stars;
+  final DateTime? completedAt;
+
+  StationRecord copyWith({bool? completed, int? attempts, int? stars, DateTime? completedAt}) =>
+      StationRecord(
+        completed: completed ?? this.completed,
+        attempts: attempts ?? this.attempts,
+        stars: stars ?? this.stars,
+        completedAt: completedAt ?? this.completedAt,
+      );
+
+  Map<String, Object?> toMap() => {
+        'completed': completed,
+        'attempts': attempts,
+        'stars': stars,
+        'completedAt': completedAt?.toIso8601String(),
+      };
+
+  factory StationRecord.fromMap(Map<Object?, Object?> m) => StationRecord(
+        completed: (m['completed'] as bool?) ?? false,
+        attempts: (m['attempts'] as num?)?.toInt() ?? 0,
+        stars: (m['stars'] as num?)?.toInt() ?? 0,
+        completedAt: DateTime.tryParse((m['completedAt'] as String?) ?? ''),
+      );
+}
+
 /// Where the child stopped, so the app can put them back there on reopen.
 class ChildProgress {
   const ChildProgress({
@@ -86,6 +123,8 @@ class ChildProgress {
     this.draftAvatarKind = 'picture',
     this.draftAvatarValue = 'cat',
     this.lastStation,
+    this.lastSection,
+    this.stations = const {},
     this.updatedAt,
   });
 
@@ -97,6 +136,8 @@ class ChildProgress {
   final String draftAvatarKind;
   final String draftAvatarValue;
   final String? lastStation;
+  final String? lastSection;
+  final Map<String, StationRecord> stations;
   final DateTime? updatedAt;
 
   ChildProgress copyWith({
@@ -107,6 +148,8 @@ class ChildProgress {
     String? draftAvatarKind,
     String? draftAvatarValue,
     String? lastStation,
+    String? lastSection,
+    Map<String, StationRecord>? stations,
     DateTime? updatedAt,
   }) =>
       ChildProgress(
@@ -118,6 +161,8 @@ class ChildProgress {
         draftAvatarKind: draftAvatarKind ?? this.draftAvatarKind,
         draftAvatarValue: draftAvatarValue ?? this.draftAvatarValue,
         lastStation: lastStation ?? this.lastStation,
+        lastSection: lastSection ?? this.lastSection,
+        stations: stations ?? this.stations,
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
@@ -129,6 +174,10 @@ class ChildProgress {
         'draftAvatarKind': draftAvatarKind,
         'draftAvatarValue': draftAvatarValue,
         'lastStation': lastStation,
+        'lastSection': lastSection,
+        'stations': {
+          for (final entry in stations.entries) entry.key: entry.value.toMap(),
+        },
         'updatedAt': (updatedAt ?? DateTime.now()).toIso8601String(),
       };
 
@@ -141,6 +190,11 @@ class ChildProgress {
         draftAvatarKind: (m['draftAvatarKind'] as String?) ?? 'picture',
         draftAvatarValue: (m['draftAvatarValue'] as String?) ?? 'cat',
         lastStation: m['lastStation'] as String?,
+        lastSection: m['lastSection'] as String?,
+        stations: {
+          for (final entry in ((m['stations'] as Map?) ?? const {}).entries)
+            entry.key.toString(): StationRecord.fromMap((entry.value as Map?) ?? const {}),
+        },
         updatedAt: DateTime.tryParse((m['updatedAt'] as String?) ?? ''),
       );
 }
