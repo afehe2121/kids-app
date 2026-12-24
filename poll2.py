@@ -1,7 +1,7 @@
 import json,urllib.request,time,os
 tok=open('/home/sandbox/.vault/github-token-kids-app-repo-2-12f049/password').read().strip()
 H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'}
-sha='04893f58cb780d73bede22b75c0c7357ed29b5a2'
+sha='2b4ec6a2e4446312ff8ab32d739dbaa24fa04dce'
 for i in range(24):
     r=urllib.request.Request('https://api.github.com/repos/afehe2121/kids-app/actions/runs?per_page=5',headers=H)
     d=json.load(urllib.request.urlopen(r))

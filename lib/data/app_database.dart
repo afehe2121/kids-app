@@ -114,6 +114,7 @@ class AppDatabase {
   Future<Map<String, Object?>> exportAll() async {
     final kids = await _children.find(db);
     final progs = await _progress.find(db);
+    final charts = await _charts.find(db);
     final settings = await loadSettings();
     return {
       'app': 'rihla',
@@ -126,6 +127,9 @@ class AppDatabase {
       'progress': [
         for (final r in progs) {'id': r.key, ...r.value},
       ],
+      'charts': [
+        for (final r in charts) {'id': r.key, ...r.value},
+      ],
     };
   }
 
@@ -133,16 +137,24 @@ class AppDatabase {
   Future<void> importAll(Map<String, Object?> data) async {
     final kids = (data['children'] as List?) ?? const [];
     final progs = (data['progress'] as List?) ?? const [];
+    final charts = (data['charts'] as List?) ?? const [];
     final settings = data['settings'] as Map?;
 
     await _children.delete(db);
     await _progress.delete(db);
+    await _charts.delete(db);
 
     for (final item in kids) {
       final map = Map<String, Object?>.from(item as Map);
       final id = map.remove('id')?.toString();
       if (id == null) continue;
       await _children.record(id).put(db, map);
+    }
+    for (final item in charts) {
+      final map = Map<String, Object?>.from(item as Map);
+      final id = map.remove('id')?.toString();
+      if (id == null) continue;
+      await _charts.record(id).put(db, map);
     }
     for (final item in progs) {
       final map = Map<String, Object?>.from(item as Map);
