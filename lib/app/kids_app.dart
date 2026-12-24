@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/theme.dart';
+import '../ui/chart_editor_screen.dart';
+import '../ui/chart_screen.dart';
+import '../ui/charts_screen.dart';
 import '../ui/child_setup_screen.dart';
 import '../ui/guardian_sign_in_screen.dart';
 import '../ui/home_screen.dart';
@@ -71,6 +74,9 @@ class RootView extends StatelessWidget {
         ),
       AppScreen.guardianSignIn => const GuardianSignInScreen(),
       AppScreen.users => const UsersScreen(),
+      AppScreen.charts => const ChartsScreen(),
+      AppScreen.chart => const ChartScreen(),
+      AppScreen.chartEditor => const ChartEditorScreen(),
       AppScreen.welcome => const WelcomeScreen(),
       AppScreen.setup => const ChildSetupScreen(),
       AppScreen.picker => const ProfilePickerScreen(),

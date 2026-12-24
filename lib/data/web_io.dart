@@ -22,6 +22,21 @@ void downloadTextFile(String filename, String content, String mimeType) {
   web.URL.revokeObjectURL(url);
 }
 
+/// Opens a print-ready page in a new tab and asks the browser to print it.
+/// Falls back to downloading the same page when the popup is blocked.
+void printHtmlPage(String html) {
+  final win = web.window.open('', '_blank');
+  if (win == null) {
+    downloadTextFile('chart.html', html, 'text/html');
+    return;
+  }
+  win.document.open();
+  win.document.write(html.toJS);
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
 /// Opens the browser file picker and returns the chosen file's text.
 Future<String?> pickTextFile() {
   final completer = Completer<String?>();

@@ -129,9 +129,12 @@ class _SectionCard extends StatelessWidget {
     final done = c.completedCount(section);
     final total = section.stations.length;
     final ready = section.stations.any((s) => s.playable);
+    final isCharts = section.id == kChartsSectionId;
+    final chartsDone = c.todayTicked;
+    final chartsTotal = c.todayMax;
 
     return GestureDetector(
-      onTap: () => c.openSection(section),
+      onTap: () => isCharts ? c.openCharts() : c.openSection(section),
       child: Container(
         width: 330,
         height: 168,
@@ -173,7 +176,31 @@ class _SectionCard extends StatelessWidget {
               ],
             ),
             const Spacer(),
-            if (ready) ...[
+            if (isCharts) ...[
+              Row(
+                children: [
+                  Text(
+                    '$chartsDone ${l.t('of')} $chartsTotal',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: section.color),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${c.assignedCharts.length} ${l.t('chartsCount')}',
+                    style: const TextStyle(fontSize: 14, color: AppColors.inkSoft),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: chartsTotal == 0 ? 0 : chartsDone / chartsTotal,
+                  minHeight: 9,
+                  backgroundColor: section.color.withValues(alpha: 0.13),
+                  valueColor: AlwaysStoppedAnimation<Color>(section.color),
+                ),
+              ),
+            ] else if (ready) ...[
               Row(
                 children: [
                   Text(

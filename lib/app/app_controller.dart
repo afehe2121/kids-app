@@ -3,16 +3,32 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../content/charts.dart';
 import '../content/curriculum.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/app_database.dart';
+import '../data/chart_models.dart';
 import '../data/models.dart';
 import '../data/web_io.dart';
 import '../services/guardian_auth.dart';
 import '../services/speech_service.dart';
 
-enum AppScreen { boot, role, guardianSignIn, users, welcome, setup, picker, home, section, station }
+enum AppScreen {
+  boot,
+  role,
+  guardianSignIn,
+  users,
+  welcome,
+  setup,
+  picker,
+  home,
+  section,
+  station,
+  charts,
+  chart,
+  chartEditor,
+}
 
 /// Progress for a profile that is still being created is kept under this id,
 /// so a half-finished setup survives a closed tab.
@@ -43,6 +59,17 @@ class AppController extends ChangeNotifier {
   /// out locks it again, so the password is asked every time a child hands the
   /// tablet over.
   bool guardianUnlocked = false;
+
+  // --- charts state ---
+  List<ChartTemplate> chartTemplates = const [];
+  ChildCharts? charts;
+  ChildCharts? editorCharts;
+  DateTime chartWeek = weekStartOf(DateTime.now());
+  DateTime chartDay = DateTime.now();
+  String? currentChartId;
+  String? editorChildId;
+  String? _pendingDestination;
+  Timer? _itemTimer;
   ChildProgress? progress;
   SectionDef? currentSection;
   String? currentStationId;
@@ -77,10 +104,32 @@ class AppController extends ChangeNotifier {
     children = await db.loadChildren();
     guardianAccounts = await auth.knownAccounts();
     guardian = await auth.current();
+    await _loadChartTemplates();
     final activeId = settings.activeChildId;
     activeChild = activeId == null ? null : childById(activeId);
     await _restoreLocation();
     notifyListeners();
+  }
+
+  Future<void> _loadChartTemplates() async {
+    final stored = await db.loadChartTemplates();
+    if (stored != null) {
+      chartTemplates = stored;
+      return;
+    }
+    chartTemplates = [
+      for (final seed in kChartSeeds)
+        ChartTemplate(
+          id: seed.id,
+          title: seed.title,
+          kind: seed.kind,
+          items: [
+            for (var i = 0; i < seed.items.length; i++)
+              ChartItem(id: '${seed.id}_$i', text: seed.items[i]),
+          ],
+        ),
+    ];
+    await db.saveChartTemplates(chartTemplates);
   }
 
   /// A shared tablet asks who is holding it; a tablet with one child and no
@@ -114,10 +163,16 @@ class AppController extends ChangeNotifier {
       return;
     }
     progress = await db.loadProgress(child.id);
+    charts = await db.loadChildCharts(child.id) ??
+        ChildCharts.empty(child.id, kDefaultAssignedCharts);
     final section = sectionById(progress?.lastSection);
     if (progress?.lastScreen == 'section' && section != null) {
       currentSection = section;
       screen = AppScreen.section;
+      return;
+    }
+    if (progress?.lastScreen == 'charts') {
+      screen = AppScreen.charts;
       return;
     }
     screen = AppScreen.home;
@@ -449,7 +504,7 @@ class AppController extends ChangeNotifier {
       guardianAccounts = await auth.knownAccounts();
       authBusy = false;
       guardianUnlocked = true;
-      screen = AppScreen.users;
+      _enterAfterAuth();
       notifyListeners();
       return true;
     } on AuthFailure catch (f) {
@@ -475,7 +530,7 @@ class AppController extends ChangeNotifier {
       authBusy = false;
       signUpMode = false;
       guardianUnlocked = true;
-      screen = AppScreen.users;
+      _enterAfterAuth();
       notifyListeners();
       return true;
     } on AuthFailure catch (f) {
@@ -488,6 +543,18 @@ class AppController extends ChangeNotifier {
       authError = 'networkError';
       notifyListeners();
       return false;
+    }
+  }
+
+  void _enterAfterAuth() {
+    final destination = _pendingDestination;
+    _pendingDestination = null;
+    if (destination == 'editor') {
+      editorChildId ??= activeChild?.id;
+      _loadEditorCharts();
+      screen = AppScreen.chartEditor;
+    } else {
+      screen = AppScreen.users;
     }
   }
 
@@ -510,6 +577,269 @@ class AppController extends ChangeNotifier {
   void startNewChildForGuardian() {
     _setupReturnsToUsers = true;
     startNewChild();
+  }
+
+  // --- charts -------------------------------------------------------------
+  ChartTemplate? chartById(String? id) {
+    for (final t in chartTemplates) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  List<ChartTemplate> get assignedCharts {
+    final ids = charts?.assigned ?? kDefaultAssignedCharts;
+    return [
+      for (final t in chartTemplates)
+        if (ids.contains(t.id)) t,
+    ];
+  }
+
+  int ticksForDay(ChartTemplate template, DateTime day) =>
+      charts?.countForDay(template, day) ?? 0;
+
+  int weekTicksFor(ChartTemplate template) {
+    var n = 0;
+    for (final day in daysOfWeek(chartWeek)) {
+      n += ticksForDay(template, day);
+    }
+    return n;
+  }
+
+  int get weekTicksTotal => assignedCharts.fold(0, (sum, t) => sum + weekTicksFor(t));
+
+  int get weekMaxTotal => assignedCharts.fold(0, (sum, t) => sum + t.items.length * 7);
+
+  int get todayTicked => assignedCharts.fold(0, (sum, t) => sum + ticksForDay(t, DateTime.now()));
+
+  int get todayMax => assignedCharts.fold(0, (sum, t) => sum + t.items.length);
+
+  int get chartsCompleteToday => assignedCharts
+      .where((t) => t.items.isNotEmpty && ticksForDay(t, DateTime.now()) == t.items.length)
+      .length;
+
+  bool _tickedOn(DateTime day) => assignedCharts.any((t) => ticksForDay(t, day) > 0);
+
+  /// Consecutive days with at least one tick, ending today (or yesterday while
+  /// today is still empty, so a streak is not lost before the day starts).
+  int get streakDays {
+    final now = DateTime.now();
+    var day = DateTime(now.year, now.month, now.day);
+    if (!_tickedOn(day)) day = day.subtract(const Duration(days: 1));
+    var count = 0;
+    while (count < 400 && _tickedOn(day)) {
+      count++;
+      day = day.subtract(const Duration(days: 1));
+    }
+    return count;
+  }
+
+  Future<void> openCharts() async {
+    screen = AppScreen.charts;
+    chartWeek = weekStartOf(DateTime.now());
+    chartDay = DateTime.now();
+    notifyListeners();
+    await _saveLocation('charts');
+  }
+
+  Future<void> openChart(String templateId) async {
+    currentChartId = templateId;
+    chartWeek = weekStartOf(DateTime.now());
+    chartDay = DateTime.now();
+    screen = AppScreen.chart;
+    notifyListeners();
+    await _saveLocation('charts');
+  }
+
+  void backFromChart() {
+    currentChartId = null;
+    screen = AppScreen.charts;
+    notifyListeners();
+  }
+
+  void shiftWeek(int weeks) {
+    chartWeek = chartWeek.add(Duration(days: 7 * weeks));
+    notifyListeners();
+  }
+
+  void setChartDay(DateTime day) {
+    chartDay = day;
+    notifyListeners();
+  }
+
+  Future<void> toggleTick(String templateId, String itemId, DateTime day) async {
+    final child = activeChild;
+    if (child == null) return;
+    final base = charts ?? ChildCharts.empty(child.id, kDefaultAssignedCharts);
+    final next = base.withTick(templateId, itemId, day, !base.isTicked(templateId, itemId, day));
+    charts = next;
+    notifyListeners();
+    await db.saveChildCharts(next);
+  }
+
+  // --- chart editing (guardian only) --------------------------------------
+  void openChartEditor() {
+    if (guardian != null && guardianUnlocked) {
+      editorChildId ??= activeChild?.id;
+      _loadEditorCharts();
+      screen = AppScreen.chartEditor;
+      notifyListeners();
+      return;
+    }
+    _pendingDestination = 'editor';
+    authError = null;
+    authBusy = false;
+    signUpMode = false;
+    screen = AppScreen.guardianSignIn;
+    notifyListeners();
+  }
+
+  void backFromEditor() {
+    editorChildId = null;
+    editorCharts = null;
+    screen = AppScreen.charts;
+    notifyListeners();
+  }
+
+  void setEditorChild(String? childId) {
+    editorChildId = childId;
+    _loadEditorCharts();
+    notifyListeners();
+  }
+
+  Future<void> _loadEditorCharts() async {
+    final id = editorChildId;
+    if (id == null) {
+      editorCharts = null;
+      return;
+    }
+    if (activeChild?.id == id && charts != null) {
+      editorCharts = charts;
+      return;
+    }
+    editorCharts = await db.loadChildCharts(id) ?? ChildCharts.empty(id, kDefaultAssignedCharts);
+  }
+
+  Future<void> _saveTemplates() => db.saveChartTemplates(chartTemplates);
+
+  Future<void> renameTemplate(String templateId, String title) async {
+    chartTemplates = [
+      for (final t in chartTemplates) t.id == templateId ? t.copyWith(title: title) : t,
+    ];
+    notifyListeners();
+    await _saveTemplates();
+  }
+
+  Future<void> addChartItem(String templateId) async {
+    final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    chartTemplates = [
+      for (final t in chartTemplates)
+        t.id == templateId
+            ? t.copyWith(items: [...t.items, ChartItem(id: '${templateId}_$stamp', text: '')])
+            : t,
+    ];
+    notifyListeners();
+    await _saveTemplates();
+  }
+
+  Future<void> setChartItemText(String templateId, String itemId, String text) async {
+    chartTemplates = [
+      for (final t in chartTemplates)
+        t.id == templateId
+            ? t.copyWith(items: [
+                for (final i in t.items) i.id == itemId ? i.copyWith(text: text) : i,
+              ])
+            : t,
+    ];
+    notifyListeners();
+    _itemTimer?.cancel();
+    _itemTimer = Timer(const Duration(milliseconds: 400), _saveTemplates);
+  }
+
+  Future<void> removeChartItem(String templateId, String itemId) async {
+    chartTemplates = [
+      for (final t in chartTemplates)
+        t.id == templateId
+            ? t.copyWith(items: [for (final i in t.items) if (i.id != itemId) i])
+            : t,
+    ];
+    notifyListeners();
+    await _saveTemplates();
+  }
+
+  Future<void> moveChartItem(String templateId, int index, int delta) async {
+    final updated = <ChartTemplate>[];
+    for (final t in chartTemplates) {
+      if (t.id != templateId) {
+        updated.add(t);
+        continue;
+      }
+      final items = [...t.items];
+      final target = index + delta;
+      if (target < 0 || target >= items.length) {
+        updated.add(t);
+        continue;
+      }
+      final moved = items.removeAt(index);
+      items.insert(target, moved);
+      updated.add(t.copyWith(items: items));
+    }
+    chartTemplates = updated;
+    notifyListeners();
+    await _saveTemplates();
+  }
+
+  Future<void> addChartTemplate() async {
+    final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final template = ChartTemplate(
+      id: 'chart_$stamp',
+      title: l10n.t('newChartTitle'),
+      kind: ChartKind.weekly,
+      builtIn: false,
+      items: [ChartItem(id: 'chart_${stamp}_0', text: '')],
+    );
+    chartTemplates = [...chartTemplates, template];
+    final child = editorChildId;
+    if (child != null) {
+      final base = editorCharts ?? ChildCharts.empty(child, kDefaultAssignedCharts);
+      final next = base.withAssigned([...base.assigned, template.id]);
+      editorCharts = next;
+      if (activeChild?.id == child) charts = next;
+      await db.saveChildCharts(next);
+    }
+    notifyListeners();
+    await _saveTemplates();
+  }
+
+  Future<void> deleteChartTemplate(String templateId) async {
+    chartTemplates = [for (final t in chartTemplates) if (t.id != templateId) t];
+    final child = editorChildId;
+    if (child != null) {
+      final base = editorCharts ?? ChildCharts.empty(child, kDefaultAssignedCharts);
+      final next = base.withAssigned([for (final id in base.assigned) if (id != templateId) id]);
+      editorCharts = next;
+      if (activeChild?.id == child) charts = next;
+      await db.saveChildCharts(next);
+    }
+    notifyListeners();
+    await _saveTemplates();
+  }
+
+  Future<void> toggleAssignment(String templateId) async {
+    final child = editorChildId;
+    if (child == null) return;
+    final base = editorCharts ?? ChildCharts.empty(child, kDefaultAssignedCharts);
+    final assigned = [...base.assigned];
+    if (assigned.contains(templateId)) {
+      assigned.remove(templateId);
+    } else {
+      assigned.add(templateId);
+    }
+    final next = base.withAssigned(assigned);
+    editorCharts = next;
+    if (activeChild?.id == child) charts = next;
+    notifyListeners();
+    await db.saveChildCharts(next);
   }
 
   // --- settings -----------------------------------------------------------
@@ -586,6 +916,7 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _nameTimer?.cancel();
     _savedTimer?.cancel();
+    _itemTimer?.cancel();
     super.dispose();
   }
 }

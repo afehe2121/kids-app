@@ -79,7 +79,16 @@ class SectionDef {
 /// Sections are all open to each other, in any order.
 /// Inside a section the stations are sequential: the first is open, each later
 /// one unlocks when the one before it is completed.
+const String kChartsSectionId = 'charts';
+
 const List<SectionDef> kSections = [
+  SectionDef(
+    id: kChartsSectionId,
+    titleKey: 'sectionCharts',
+    icon: Icons.event_available_rounded,
+    color: AppColors.mint,
+    stations: [],
+  ),
   SectionDef(
     id: 'programming',
     titleKey: 'sectionProgramming',

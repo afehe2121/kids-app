@@ -1,6 +1,7 @@
 import 'package:sembast/sembast.dart';
 import 'package:sembast_web/sembast_web.dart';
 
+import 'chart_models.dart';
 import 'models.dart';
 
 /// Progress lives in the browser's IndexedDB, one store per concern.
@@ -13,6 +14,7 @@ class AppDatabase {
   final _settings = stringMapStoreFactory.store('settings');
   final _guardians = stringMapStoreFactory.store('guardians');
   final _auth = stringMapStoreFactory.store('auth');
+  final _charts = stringMapStoreFactory.store('charts');
 
   Database get db {
     final d = _db;
@@ -35,6 +37,7 @@ class AppDatabase {
   Future<void> deleteChild(String id) async {
     await _children.record(id).delete(db);
     await _progress.record(id).delete(db);
+    await _charts.record('child:$id').delete(db);
   }
 
   // --- progress -----------------------------------------------------------
@@ -54,6 +57,28 @@ class AppDatabase {
 
   Future<void> saveSettings(AppSettings settings) =>
       _settings.record('app').put(db, settings.toMap());
+
+  // --- charts -------------------------------------------------------------
+  Future<List<ChartTemplate>?> loadChartTemplates() async {
+    final row = await _charts.record('templates').get(db);
+    if (row == null) return null;
+    return [
+      for (final raw in ((row['list'] as List?) ?? const []))
+        ChartTemplate.fromMap((raw as Map?) ?? const {}),
+    ];
+  }
+
+  Future<void> saveChartTemplates(List<ChartTemplate> templates) => _charts
+      .record('templates')
+      .put(db, {'list': [for (final t in templates) t.toMap()]});
+
+  Future<ChildCharts?> loadChildCharts(String childId) async {
+    final row = await _charts.record('child:$childId').get(db);
+    return row == null ? null : ChildCharts.fromMap(childId, row);
+  }
+
+  Future<void> saveChildCharts(ChildCharts charts) =>
+      _charts.record('child:${charts.childId}').put(db, charts.toMap());
 
   // --- guardians ----------------------------------------------------------
   /// Guardian accounts stay out of the progress export on purpose: that file is
