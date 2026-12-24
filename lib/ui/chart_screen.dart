@@ -97,6 +97,7 @@ class ChartScreen extends StatelessWidget {
 
   void _exportCsv(dynamic c, ChartTemplate template, List<DateTime> week, List<String> names) {
     final buffer = StringBuffer();
+    buffer.write('\uFEFF'); // BOM so Excel opens the Arabic headers correctly
     buffer.writeln(['البند', ...names].join(','));
     for (final item in template.items) {
       final row = <String>[item.text.replaceAll(',', '،')];
@@ -141,7 +142,7 @@ tfoot td { background: #F7F4FF; font-weight: bold; }
 </style></head><body>
 <h1>${template.title}</h1>
 <p class="meta">${c.activeChild?.name ?? ''} · ${names.first} ${week.first.day} - ${names.last} ${week.last.day}</p>
-<table><thead><tr><th></th>$head</tr></thead><tbody>$rows</tbody>
+<table><thead><tr><th>${c.l10n.isArabic ? 'البند' : 'Item'}</th>$head</tr></thead><tbody>$rows</tbody>
 <tfoot><tr><td>المجموع</td><td colspan="7">$total من ${template.items.length * 7}</td></tr></tfoot>
 </table></body></html>''';
   }
@@ -171,7 +172,7 @@ class _WeekNav extends StatelessWidget {
             onPressed: () => c.shiftWeek(-1),
           ),
           Text(
-            '${weekStart.day}/${weekStart.month} - ${end.day}/${end.month}',
+            '\u200E${weekStart.day}/${weekStart.month} - ${end.day}/${end.month}\u200E',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           IconButton(
