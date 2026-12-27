@@ -152,7 +152,7 @@ class SettingsSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          '${l.t('version')} 0.4.2',
+                          '${l.t('version')} 0.5.0',
                           style: const TextStyle(fontSize: 14, color: AppColors.inkSoft),
                         ),
                       ],

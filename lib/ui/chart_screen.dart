@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
+import '../core/layout.dart';
 import '../core/theme.dart';
 import '../data/chart_models.dart';
 import '../data/web_io.dart';
@@ -26,10 +27,43 @@ class ChartScreen extends StatelessWidget {
     final weekDone = c.weekTicksFor(template);
     final dayDone = c.ticksForDay(template, c.chartDay);
     final max = template.items.length;
+    final narrow = Layout.isNarrow(context);
+
+    final totalChip = Container(
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 18, vertical: narrow ? 8 : 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.functions_rounded, size: narrow ? 17 : 20, color: AppColors.mint),
+          const SizedBox(width: 6),
+          Text(
+            template.isWeekly
+                ? '${l.t('weekTotal')}: $weekDone ${l.t('of')} ${max * 7}'
+                : '${l.t('today')}: $dayDone ${l.t('of')} $max',
+            style: TextStyle(fontSize: narrow ? 14 : 17, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+
+    final exportButton = _SmallButton(
+      icon: Icons.download_rounded,
+      label: l.t('exportWeek'),
+      onTap: () => _exportCsv(c, template, week, names),
+    );
+    final printButton = _SmallButton(
+      icon: Icons.print_rounded,
+      label: l.t('print'),
+      onTap: () => printHtmlPage(_printableHtml(c, template, week, names, today)),
+    );
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: narrow ? 14 : 24, vertical: narrow ? 8 : 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -37,58 +71,61 @@ class ChartScreen extends StatelessWidget {
               children: [
                 CircleIconButton(
                   icon: Icons.arrow_forward_rounded,
+                  size: narrow ? 44 : 56,
+                  iconSize: narrow ? 22 : 26,
                   onTap: c.backFromChart,
                   tooltip: l.t('back'),
                 ),
-                const SizedBox(width: 14),
-                Text(template.title,
-                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-                const Spacer(),
-                _WeekNav(weekStart: c.chartWeek, names: names),
+                SizedBox(width: narrow ? 10 : 14),
+                Expanded(
+                  child: Text(template.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: narrow ? 20 : 30, fontWeight: FontWeight.w800)),
+                ),
+                if (!narrow) ...[
+                  const Spacer(),
+                  _WeekNav(weekStart: c.chartWeek, names: names),
+                ],
               ],
             ),
-            const SizedBox(height: 14),
+            if (narrow) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _WeekNav(weekStart: c.chartWeek, names: names),
+                  const SizedBox(width: 8),
+                  const Spacer(),
+                  totalChip,
+                ],
+              ),
+            ],
+            SizedBox(height: narrow ? 10 : 14),
             Expanded(
-              child: template.isWeekly
+              child: (template.isWeekly && !narrow)
                   ? _WeeklyGrid(template: template, week: week, names: names, today: today)
                   : _Checklist(template: template, week: week, names: names, day: c.chartDay),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.functions_rounded, size: 20, color: AppColors.mint),
-                      const SizedBox(width: 8),
-                      Text(
-                        template.isWeekly
-                            ? '${l.t('weekTotal')}: $weekDone ${l.t('of')} ${max * 7}'
-                            : '${l.t('today')}: $dayDone ${l.t('of')} $max',
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                _SmallButton(
-                  icon: Icons.download_rounded,
-                  label: l.t('exportWeek'),
-                  onTap: () => _exportCsv(c, template, week, names),
-                ),
-                const SizedBox(width: 10),
-                _SmallButton(
-                  icon: Icons.print_rounded,
-                  label: l.t('print'),
-                  onTap: () => printHtmlPage(_printableHtml(c, template, week, names, today)),
-                ),
-              ],
-            ),
+            SizedBox(height: narrow ? 8 : 12),
+            if (narrow)
+              Row(
+                children: [
+                  exportButton,
+                  const Spacer(),
+                  printButton,
+                ],
+              )
+            else
+              Row(
+                children: [
+                  totalChip,
+                  const Spacer(),
+                  exportButton,
+                  const SizedBox(width: 10),
+                  printButton,
+                ],
+              ),
           ],
         ),
       ),
@@ -331,14 +368,21 @@ class _Checklist extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
-                          names[i],
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: ChartScreen._sameDay(week[i], day)
-                                ? Colors.white
-                                : AppColors.inkSoft,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              names[i],
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: ChartScreen._sameDay(week[i], day)
+                                    ? Colors.white
+                                    : AppColors.inkSoft,
+                              ),
+                            ),
                           ),
                         ),
                         Text('${week[i].day}',

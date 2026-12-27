@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/app_controller.dart';
 import '../app/app_scope.dart';
 import '../core/l10n.dart';
+import '../core/layout.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import 'widgets/avatar_badge.dart';
@@ -255,19 +256,26 @@ class _AgeStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = Layout.isNarrow(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         _Question(text: l.t('howOldAreYou'), speakKey: 'speakAge', c: c),
-        const SizedBox(height: 34),
+        SizedBox(height: compact ? 18 : 34),
         Wrap(
-          spacing: 24,
-          runSpacing: 24,
+          spacing: compact ? 12 : 24,
+          runSpacing: compact ? 12 : 24,
           alignment: WrapAlignment.center,
           children: [
-            _AgeCard(c: c, l: l, age: 5, numKey: 'age5Num', labelKey: 'age5', color: AppColors.coral),
-            _AgeCard(c: c, l: l, age: 7, numKey: 'age6to8Num', labelKey: 'age6to8', color: AppColors.sky),
-            _AgeCard(c: c, l: l, age: 10, numKey: 'age9to12Num', labelKey: 'age9to12', color: AppColors.purple),
+            _AgeCard(
+                c: c, l: l, age: 5, numKey: 'age5Num', labelKey: 'age5',
+                color: AppColors.coral, compact: compact),
+            _AgeCard(
+                c: c, l: l, age: 7, numKey: 'age6to8Num', labelKey: 'age6to8',
+                color: AppColors.sky, compact: compact),
+            _AgeCard(
+                c: c, l: l, age: 10, numKey: 'age9to12Num', labelKey: 'age9to12',
+                color: AppColors.purple, compact: compact),
           ],
         ),
       ],
@@ -283,6 +291,7 @@ class _AgeCard extends StatelessWidget {
     required this.numKey,
     required this.labelKey,
     required this.color,
+    this.compact = false,
   });
 
   final AppController c;
@@ -291,6 +300,7 @@ class _AgeCard extends StatelessWidget {
   final String numKey;
   final String labelKey;
   final Color color;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -299,8 +309,8 @@ class _AgeCard extends StatelessWidget {
       onTap: () => c.setAge(age),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        width: 220,
-        height: 200,
+        width: compact ? 168 : 220,
+        height: compact ? 132 : 200,
         decoration: BoxDecoration(
           color: selected ? color.withValues(alpha: 0.13) : Colors.white,
           borderRadius: BorderRadius.circular(32),

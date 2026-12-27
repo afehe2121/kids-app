@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
+import '../core/layout.dart';
 import '../core/theme.dart';
 import '../data/chart_models.dart';
 import '../data/models.dart';
@@ -17,10 +18,21 @@ class ChartEditorScreen extends StatelessWidget {
     final c = AppScope.of(context);
     final l = c.l10n;
     final assigned = c.editorCharts?.assigned ?? const <String>[];
+    final narrow = Layout.isNarrow(context);
+    final childChips = <Widget>[
+      for (final child in c.children) ...[
+        _ChildChip(
+          child: child,
+          selected: child.id == c.editorChildId,
+          onTap: () => c.setEditorChild(child.id),
+        ),
+        const SizedBox(width: 8),
+      ],
+    ];
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: narrow ? 14 : 24, vertical: narrow ? 8 : 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -28,32 +40,41 @@ class ChartEditorScreen extends StatelessWidget {
               children: [
                 CircleIconButton(
                   icon: Icons.arrow_forward_rounded,
+                  size: narrow ? 44 : 56,
+                  iconSize: narrow ? 22 : 26,
                   onTap: c.backFromEditor,
                   tooltip: l.t('back'),
                 ),
-                const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l.t('editCharts'),
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-                    Text(l.t('assignHint'),
-                        style: const TextStyle(fontSize: 14, color: AppColors.inkSoft)),
-                  ],
-                ),
-                const Spacer(),
-                for (final child in c.children) ...[
-                  _ChildChip(
-                    child: child,
-                    selected: child.id == c.editorChildId,
-                    onTap: () => c.setEditorChild(child.id),
+                SizedBox(width: narrow ? 10 : 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(l.t('editCharts'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: narrow ? 20 : 28, fontWeight: FontWeight.w800)),
+                      Text(l.t('assignHint'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: narrow ? 12 : 14, color: AppColors.inkSoft)),
+                    ],
                   ),
-                  const SizedBox(width: 8),
+                ),
+                if (!narrow) ...[
+                  const Spacer(),
+                  ...childChips,
                 ],
               ],
             ),
-            const SizedBox(height: 14),
+            if (narrow && c.children.length > 1) ...[
+              const SizedBox(height: 8),
+              Row(children: childChips),
+            ],
+            SizedBox(height: narrow ? 8 : 14),
             Expanded(
               child: ListView.separated(
                 itemCount: c.chartTemplates.length,
@@ -150,14 +171,15 @@ class _TemplateCard extends StatelessWidget {
                 activeThumbColor: AppColors.mint,
               ),
               const SizedBox(width: 6),
-              Text(
-                l.t('used'),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: assigned ? AppColors.mint : AppColors.inkSoft,
+              if (!Layout.isNarrow(context))
+                Text(
+                  l.t('used'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: assigned ? AppColors.mint : AppColors.inkSoft,
+                  ),
                 ),
-              ),
               const SizedBox(width: 14),
               Expanded(child: _TitleField(template: template)),
               const SizedBox(width: 10),
@@ -250,17 +272,8 @@ class _ItemRowState extends State<_ItemRow> {
     final c = AppScope.of(context);
     final l = c.l10n;
     final last = widget.index == widget.template.items.length - 1;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 26,
-            child: Text('${widget.index + 1}',
-                style: const TextStyle(fontSize: 14, color: AppColors.inkSoft)),
-          ),
-          Expanded(
-            child: TextField(
+    final narrow = Layout.isNarrow(context);
+    final field = TextField(
               controller: _controller,
               textAlign: TextAlign.right,
               style: const TextStyle(fontSize: 16),
@@ -280,27 +293,52 @@ class _ItemRowState extends State<_ItemRow> {
                 ),
               ),
               onChanged: (value) => c.setChartItemText(widget.template.id, widget.item.id, value),
+    );
+    final up = IconButton(
+      visualDensity: VisualDensity.compact,
+      icon: const Icon(Icons.arrow_upward_rounded, size: 20),
+      onPressed: widget.index == 0
+          ? null
+          : () => c.moveChartItem(widget.template.id, widget.index, -1),
+    );
+    final down = IconButton(
+      visualDensity: VisualDensity.compact,
+      icon: const Icon(Icons.arrow_downward_rounded, size: 20),
+      onPressed: last ? null : () => c.moveChartItem(widget.template.id, widget.index, 1),
+    );
+    final remove = IconButton(
+      visualDensity: VisualDensity.compact,
+      icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.coral),
+      onPressed: () => c.removeChartItem(widget.template.id, widget.item.id),
+    );
+    final number = SizedBox(
+      width: narrow ? 22 : 26,
+      child: Text('${widget.index + 1}',
+          style: const TextStyle(fontSize: 14, color: AppColors.inkSoft)),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: narrow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [number, Expanded(child: field)]),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [up, down, remove],
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                number,
+                Expanded(child: field),
+                up,
+                down,
+                remove,
+              ],
             ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.arrow_upward_rounded, size: 20),
-            onPressed: widget.index == 0
-                ? null
-                : () => c.moveChartItem(widget.template.id, widget.index, -1),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.arrow_downward_rounded, size: 20),
-            onPressed: last ? null : () => c.moveChartItem(widget.template.id, widget.index, 1),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.coral),
-            onPressed: () => c.removeChartItem(widget.template.id, widget.item.id),
-          ),
-        ],
-      ),
     );
   }
 }

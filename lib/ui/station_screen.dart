@@ -4,6 +4,7 @@ import '../app/app_controller.dart';
 import '../app/app_scope.dart';
 import '../content/curriculum.dart';
 import '../core/l10n.dart';
+import '../core/layout.dart';
 import '../core/theme.dart';
 import 'widgets/big_button.dart';
 
@@ -95,7 +96,97 @@ class _StationScreenState extends State<StationScreen> {
       l: l,
       section: section,
       station: station,
-      child: Row(
+      child: Layout.isNarrow(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 6,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l.t(station.hintKey ?? 'hintProg1'),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.inkSoft),
+                        ),
+                        const SizedBox(height: 8),
+                        Flexible(
+                          child: _Board(
+                              puzzle: puzzle, pos: pos, accent: section.color, bumped: _bumped),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  flex: 7,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: 58,
+                        child: _ProgramStrip(program: _program, accent: section.color),
+                      ),
+                      const SizedBox(height: 10),
+                      _Palette(
+                        accent: section.color,
+                        enabled: !_running,
+                        onAdd: (d) => setState(() {
+                          _program.add(d);
+                          _bumped = false;
+                        }),
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          _SmallButton(
+                            label: l.t('undo'),
+                            icon: Icons.undo_rounded,
+                            onTap: _running || _program.isEmpty
+                                ? null
+                                : () => setState(() {
+                                      _program.removeLast();
+                                      _bumped = false;
+                                    }),
+                          ),
+                          const SizedBox(width: 8),
+                          _SmallButton(
+                            label: l.t('clear'),
+                            icon: Icons.delete_sweep_rounded,
+                            onTap: _running || _program.isEmpty
+                                ? null
+                                : () => setState(() {
+                                      _program.clear();
+                                      _pos = null;
+                                      _bumped = false;
+                                    }),
+                          ),
+                          const Spacer(),
+                          BigButton(
+                            label: l.t('run'),
+                            icon: Icons.play_arrow_rounded,
+                            width: 132,
+                            height: 58,
+                            color: section.color,
+                            enabled: !_running && _program.isNotEmpty,
+                            onTap: () => _run(c, station, puzzle),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
@@ -186,42 +277,54 @@ class _StationScreenState extends State<StationScreen> {
     required Widget child,
   }) {
     final stars = c.recordFor(station.id).stars;
+    final narrow = Layout.isNarrow(context);
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+        padding: EdgeInsets.symmetric(horizontal: narrow ? 14 : 26, vertical: narrow ? 8 : 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                CircleIconButton(icon: Icons.arrow_back_rounded, onTap: c.backToSection),
-                const SizedBox(width: 16),
+                CircleIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  size: narrow ? 44 : 56,
+                  iconSize: narrow ? 22 : 26,
+                  onTap: c.backToSection,
+                ),
+                SizedBox(width: narrow ? 10 : 16),
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: narrow ? 40 : 52,
+                  height: narrow ? 40 : 52,
                   decoration: BoxDecoration(
                     color: section.color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(narrow ? 12 : 16),
                   ),
-                  child: Icon(section.icon, color: section.color, size: 26),
+                  child: Icon(section.icon, color: section.color, size: narrow ? 20 : 26),
                 ),
-                const SizedBox(width: 14),
-                Text(l.t(station.titleKey), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                const Spacer(),
+                SizedBox(width: narrow ? 8 : 14),
+                Expanded(
+                  child: Text(l.t(station.titleKey),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: narrow ? 18 : 26, fontWeight: FontWeight.w800)),
+                ),
+                if (!narrow) const Spacer(),
                 for (var i = 0; i < 3; i++)
                   Icon(
                     i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
                     color: i < stars ? AppColors.sun : AppColors.inkSoft.withValues(alpha: 0.35),
-                    size: 28,
+                    size: narrow ? 22 : 28,
                   ),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: narrow ? 8 : 14),
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(34),
+                  borderRadius: BorderRadius.circular(narrow ? 24 : 34),
                   boxShadow: [
                     BoxShadow(
                       color: section.color.withValues(alpha: 0.12),
@@ -230,7 +333,7 @@ class _StationScreenState extends State<StationScreen> {
                     ),
                   ],
                 ),
-                padding: const EdgeInsets.all(22),
+                padding: EdgeInsets.all(narrow ? 12 : 22),
                 child: child,
               ),
             ),
@@ -499,7 +602,9 @@ class _Palette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return LayoutBuilder(builder: (context, box) {
+      final size = ((box.maxWidth - 30) / 4).clamp(48.0, 70.0);
+      return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         for (final d in [_Dir.west, _Dir.north, _Dir.south, _Dir.east])
@@ -508,19 +613,20 @@ class _Palette extends StatelessWidget {
             child: Opacity(
               opacity: enabled ? 1 : 0.45,
               child: Container(
-                width: 70,
-                height: 70,
+                width: size,
+                height: size,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: accent.withValues(alpha: 0.35), width: 2),
                 ),
-                child: Icon(d.icon, color: accent, size: 34),
+                child: Icon(d.icon, color: accent, size: size * 0.48),
               ),
             ),
           ),
       ],
     );
+    });
   }
 }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
+import '../core/layout.dart';
 import '../core/theme.dart';
 import 'widgets/big_button.dart';
 
@@ -32,46 +33,97 @@ class WelcomeScreen extends StatelessWidget {
               ],
             ),
             Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset('assets/app_icon.png', width: 168),
-                      const SizedBox(height: 24),
-                      Text(
-                        l.t('welcomeTitle'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800, height: 1.15),
+              child: LayoutBuilder(builder: (context, box) {
+                // A phone in landscape has very little height: shrink the
+                // illustration and the type so the start button stays on
+                // screen without scrolling.
+                final short = box.maxHeight < 520;
+                final startButton = BigButton(
+                  label: l.t('start'),
+                  icon: Icons.play_arrow_rounded,
+                  width: short ? 240 : 320,
+                  height: short ? 60 : 78,
+                  onTap: () {
+                    c.speakKey('speakWelcome');
+                    c.startNewChild();
+                  },
+                );
+                final texts = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l.t('welcomeTitle'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: short ? 30 : 44,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
                       ),
-                      const SizedBox(height: 12),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 620),
-                        child: Text(
-                          l.t('welcomeBody'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 22, color: AppColors.inkSoft, height: 1.5),
+                    ),
+                    SizedBox(height: short ? 6 : 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 620),
+                      child: Text(
+                        l.t('welcomeBody'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: short ? 16 : 22,
+                          color: AppColors.inkSoft,
+                          height: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 36),
-                      BigButton(
-                        label: l.t('start'),
-                        icon: Icons.play_arrow_rounded,
-                        width: 320,
-                        onTap: () {
-                          c.speakKey('speakWelcome');
-                          c.startNewChild();
-                        },
+                    ),
+                  ],
+                );
+
+                if (short) {
+                  return Center(
+                    child: SingleChildScrollView(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Image.asset('assets/app_icon.png', width: 108),
+                          const SizedBox(width: 24),
+                          Flexible(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                texts,
+                                const SizedBox(height: 16),
+                                startButton,
+                                const SizedBox(height: 8),
+                                Text(
+                                  l.t('offlineReady'),
+                                  style: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        l.t('offlineReady'),
-                        style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
-                      ),
-                    ],
+                    ),
+                  );
+                }
+                return Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset('assets/app_icon.png', width: 168),
+                        const SizedBox(height: 24),
+                        texts,
+                        const SizedBox(height: 36),
+                        startButton,
+                        const SizedBox(height: 16),
+                        Text(
+                          l.t('offlineReady'),
+                          style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              }),
             ),
           ],
         ),

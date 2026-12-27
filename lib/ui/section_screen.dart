@@ -4,6 +4,7 @@ import '../app/app_controller.dart';
 import '../app/app_scope.dart';
 import '../content/curriculum.dart';
 import '../core/l10n.dart';
+import '../core/layout.dart';
 import '../core/theme.dart';
 import 'widgets/big_button.dart';
 import 'widgets/journey_map.dart';
@@ -20,45 +21,61 @@ class SectionScreen extends StatelessWidget {
     final done = c.completedCount(section);
     final total = section.stations.length;
 
+    final narrow = Layout.isNarrow(context);
+
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+        padding: EdgeInsets.symmetric(horizontal: narrow ? 14 : 26, vertical: narrow ? 10 : 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                CircleIconButton(icon: Icons.arrow_back_rounded, onTap: c.backToHome),
-                const SizedBox(width: 16),
+                CircleIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  size: narrow ? 44 : 56,
+                  iconSize: narrow ? 22 : 26,
+                  onTap: c.backToHome,
+                ),
+                SizedBox(width: narrow ? 10 : 16),
                 Container(
-                  width: 58,
-                  height: 58,
+                  width: narrow ? 44 : 58,
+                  height: narrow ? 44 : 58,
                   decoration: BoxDecoration(
                     color: section.color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(narrow ? 14 : 18),
                   ),
-                  child: Icon(section.icon, color: section.color, size: 30),
+                  child: Icon(section.icon, color: section.color, size: narrow ? 24 : 30),
                 ),
-                const SizedBox(width: 14),
-                Text(
-                  l.t(section.titleKey),
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                SizedBox(width: narrow ? 10 : 14),
+                Expanded(
+                  child: Text(
+                    l.t(section.titleKey),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: narrow ? 20 : 28, fontWeight: FontWeight.w800),
+                  ),
                 ),
-                const Spacer(),
+                if (!narrow) const Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: narrow ? 12 : 18, vertical: narrow ? 7 : 10),
                   decoration: BoxDecoration(
                     color: section.color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     '$done ${l.t('of')} $total',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: section.color),
+                    style: TextStyle(
+                        fontSize: narrow ? 14 : 17,
+                        fontWeight: FontWeight.w800,
+                        color: section.color),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: narrow ? 10 : 14),
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -72,7 +89,8 @@ class SectionScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+                padding: EdgeInsets.fromLTRB(narrow ? 12 : 24, narrow ? 12 : 20,
+                    narrow ? 12 : 24, narrow ? 10 : 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -80,9 +98,10 @@ class SectionScreen extends StatelessWidget {
                       children: [
                         Text(
                           l.t('stations'),
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                              fontSize: narrow ? 17 : 22, fontWeight: FontWeight.w800),
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: narrow ? 8 : 12),
                         Expanded(
                           child: Text(
                             l.t('lockedHint'),
