@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/theme.dart';
+import '../services/web_back_button.dart';
+import 'app_keys.dart';
+import '../services/route_stack.dart';
 import '../ui/chart_editor_screen.dart';
 import '../ui/chart_screen.dart';
 import '../ui/charts_screen.dart';
@@ -21,13 +25,66 @@ import '../ui/widgets/app_background.dart';
 import 'app_controller.dart';
 import 'app_scope.dart';
 
-class KidsApp extends StatelessWidget {
+class KidsApp extends StatefulWidget {
   const KidsApp({super.key, required this.controller});
 
   final AppController controller;
 
   @override
+  State<KidsApp> createState() => _KidsAppState();
+}
+
+class _KidsAppState extends State<KidsApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      captureBackBaseline();
+      WebBackButton.install(
+        onBack: _handleBack,
+        onBlocked: _showStayHint,
+      );
+    });
+  }
+
+  /// One step back inside the app: a sheet or dialog first, then the app's own
+  /// screens. Returns false at the home screen, where there is nowhere to go.
+  bool _handleBack() {
+    final navigator = appNavigatorKey.currentState;
+    if (RouteStack.depth > backBaselineRoutes && navigator != null && navigator.canPop()) {
+      navigator.pop();
+      return true;
+    }
+    final controller = widget.controller;
+    if (controller.canGoBack) {
+      controller.goBack();
+      // The state change comes from a browser event, outside a frame; ask for
+      // the next frame so the screen behind is actually painted.
+      SchedulerBinding.instance.ensureVisualUpdate();
+      return true;
+    }
+    return false;
+  }
+
+  void _showStayHint() {
+    final messenger = appMessengerKey.currentState;
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          widget.controller.l10n.t('backAtHome'),
+          style: const TextStyle(fontSize: 16),
+        ),
+        duration: const Duration(milliseconds: 1800),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.ink,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return AppScope(
       controller: controller,
       child: AnimatedBuilder(
@@ -49,6 +106,9 @@ class KidsApp extends StatelessWidget {
               textDirection: l.dir,
               child: child ?? const SizedBox.shrink(),
             ),
+            navigatorObservers: [RouteWatcher()],
+            navigatorKey: appNavigatorKey,
+            scaffoldMessengerKey: appMessengerKey,
             home: const RootView(),
           );
         },

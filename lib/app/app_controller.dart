@@ -71,6 +71,51 @@ class AppController extends ChangeNotifier {
   /// tablet over.
   bool guardianUnlocked = false;
 
+  // --- back button --------------------------------------------------------
+  /// True when there is a screen behind this one. The home screen and the very
+  /// first screens are the bottom of the stack, so back stays put there.
+  bool get canGoBack => switch (screen) {
+        AppScreen.boot ||
+        AppScreen.welcome ||
+        AppScreen.role ||
+        AppScreen.home =>
+          false,
+        _ => true,
+      };
+
+  Future<void> goBack() async {
+    switch (screen) {
+      case AppScreen.guardianSignIn:
+        backFromSignIn();
+      case AppScreen.users:
+        backFromUsers();
+      case AppScreen.setup:
+        await cancelSetup();
+      case AppScreen.picker:
+        screen = activeChild == null ? AppScreen.role : AppScreen.home;
+        notifyListeners();
+      case AppScreen.section:
+        await backToHome();
+      case AppScreen.station:
+        await backToSection();
+      case AppScreen.charts:
+        await backToHome();
+      case AppScreen.chart:
+        backFromChart();
+      case AppScreen.chartEditor:
+        backFromEditor();
+      case AppScreen.quranSurahs:
+        backFromQuran();
+      case AppScreen.quranPlayer:
+        backFromQuranPlayer();
+      case AppScreen.boot:
+      case AppScreen.welcome:
+      case AppScreen.role:
+      case AppScreen.home:
+        break;
+    }
+  }
+
   // --- Quran section ------------------------------------------------------
   Future<void> openQuran() async {
     screen = AppScreen.quranSurahs;
