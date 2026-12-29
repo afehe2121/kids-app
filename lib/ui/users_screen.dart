@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_modals.dart';
 
 import '../app/app_scope.dart';
 import '../core/theme.dart';
@@ -232,7 +233,7 @@ class _ChildRow extends StatelessWidget {
           IconButton(
             tooltip: l.t('editChild'),
             icon: const Icon(Icons.edit_rounded, color: AppColors.purple),
-            onPressed: () => showModalBottomSheet<void>(
+            onPressed: () => showAppSheet<void>(
               context: context,
               isScrollControlled: true,
               backgroundColor: Colors.transparent,
@@ -243,7 +244,7 @@ class _ChildRow extends StatelessWidget {
             tooltip: l.t('deleteChildAction'),
             icon: const Icon(Icons.delete_outline_rounded, color: AppColors.coral),
             onPressed: () async {
-              final ok = await showDialog<bool>(
+              final ok = await showAppDialog<bool>(
                 context: context,
                 builder: (ctx) => AlertDialog(
                   title: Text(l.t('confirmDelete'),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_modals.dart';
 
 import '../app/app_controller.dart';
 import '../app/app_scope.dart';
@@ -427,7 +428,7 @@ class _StationScreenState extends State<StationScreen> {
     final section = c.currentSection!;
     final next = c.nextStationAfter(section, station);
     c.speakKey('great');
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Dialog(

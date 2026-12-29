@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/app_modals.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/theme.dart';
@@ -9,7 +10,7 @@ import '../../core/theme.dart';
 Future<void> showReciterPicker(BuildContext context) {
   final c = AppScope.of(context);
   final l = c.l10n;
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

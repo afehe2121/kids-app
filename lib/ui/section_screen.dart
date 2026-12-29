@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_modals.dart';
 
 import '../app/app_controller.dart';
 import '../app/app_scope.dart';
@@ -151,7 +152,7 @@ class SectionScreen extends StatelessWidget {
 
   void _showLocked(BuildContext context, L10n l, SectionDef section, int index) {
     final before = section.stations[index - 1];
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         child: Container(
@@ -195,7 +196,7 @@ class SectionScreen extends StatelessWidget {
   }
 
   void _showComingSoon(BuildContext context, L10n l, StationDef station) {
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         child: Container(

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/theme.dart';
+import '../services/app_modals.dart';
 import '../services/web_back_button.dart';
 import 'app_keys.dart';
 import '../services/route_stack.dart';
@@ -34,6 +36,17 @@ class KidsApp extends StatefulWidget {
   State<KidsApp> createState() => _KidsAppState();
 }
 
+/// Keeps frames coming for a moment after a back press handled outside the
+/// frame loop. A single scheduled frame repaints, but a closing dialog is an
+/// animation that needs several frames in a row.
+void pumpFrames([int frames = 40]) {
+  for (var i = 0; i < frames; i++) {
+    Future<void>.delayed(Duration(milliseconds: 20 * i), () {
+      WidgetsBinding.instance.scheduleForcedFrame();
+    });
+  }
+}
+
 class _KidsAppState extends State<KidsApp> {
   @override
   void initState() {
@@ -50,17 +63,39 @@ class _KidsAppState extends State<KidsApp> {
   /// One step back inside the app: a sheet or dialog first, then the app's own
   /// screens. Returns false at the home screen, where there is nowhere to go.
   bool _handleBack() {
+    // A dialog or a sheet is on top: close it first, whatever it is.
+    if (AppModals.isOpen) {
+      // Close it on its own event-loop turn, the way a tap would: a close
+      // started from inside a frame callback never finishes its animation.
+      Timer.run(() {
+        AppModals.close();
+        pumpFrames();
+      });
+      return true;
+    }
     final navigator = appNavigatorKey.currentState;
+    WebBackButton.debug('depth ${RouteStack.depth}/${backBaselineRoutes} canPop ${navigator?.canPop()}');
     if (RouteStack.depth > backBaselineRoutes && navigator != null && navigator.canPop()) {
       navigator.pop();
+      // The pop comes from a browser event, outside the frame loop, and a route
+      // closing is an animation: one frame is not enough, it needs a short run
+      // of them, so pump frames until the dialog has finished going away.
+      pumpFrames();
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        WebBackButton.debug('POP-BRANCH canPop ${appNavigatorKey.currentState?.canPop()}');
+      });
       return true;
     }
     final controller = widget.controller;
+    WebBackButton.debug('screen ${controller.screen}');
     if (controller.canGoBack) {
       controller.goBack();
       // The state change comes from a browser event, outside a frame; ask for
-      // the next frame so the screen behind is actually painted.
-      SchedulerBinding.instance.ensureVisualUpdate();
+      // the next frames so the screen behind is actually painted.
+      pumpFrames();
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        WebBackButton.debug('SCREEN-BRANCH ${controller.screen}');
+      });
       return true;
     }
     return false;

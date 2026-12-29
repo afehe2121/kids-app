@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_modals.dart';
 
 import '../app/app_scope.dart';
 import '../content/quran.dart';
@@ -358,7 +359,7 @@ class _SurahRow extends StatelessWidget {
   void _confirmRemove(BuildContext context) {
     final c = AppScope.of(context);
     final l = c.l10n;
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

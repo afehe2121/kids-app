@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import '../services/app_modals.dart';
 
 import '../app/app_scope.dart';
 import '../core/theme.dart';
 import 'widgets/reciter_picker.dart';
 
 Future<void> showSettingsSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

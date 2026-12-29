@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_modals.dart';
 
 import '../app/app_scope.dart';
 import '../core/theme.dart';
@@ -112,7 +113,7 @@ class _ChildCard extends StatelessWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, dynamic c, dynamic l, Child child) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         content: Text(l.t('confirmDelete'), style: const TextStyle(fontSize: 20)),

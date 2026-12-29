@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'package:flutter/scheduler.dart';
+
 import 'package:web/web.dart' as web;
 
 /// The phone's back button, handled inside the app.
@@ -25,6 +27,10 @@ class WebBackButton {
   static int _lastBlockedAt = 0;
   static int _guardEntries = 0;
   static bool _leaving = false;
+
+  static void debug(String s) {
+    web.document.title = s;
+  }
   static const int _exitWindowMs = 2000;
 
   static void install({
@@ -56,6 +62,14 @@ class WebBackButton {
   static void _handlePop() {
     // Walking out past our own guard entries: let the browser finish leaving.
     if (_leaving) return;
+    // Run the app's own back inside a frame. A popstate callback lands outside
+    // the frame loop, and work done there (closing a dialog, moving a screen)
+    // does not get the follow-up frames its animation needs.
+    SchedulerBinding.instance.addPostFrameCallback((_) => _runBack());
+    SchedulerBinding.instance.scheduleFrame();
+  }
+
+  static void _runBack() {
     final handler = _onBack;
     final handled = handler == null ? false : handler();
     if (handled) {
