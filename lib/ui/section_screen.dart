@@ -99,14 +99,36 @@ class SectionScreen extends StatelessWidget {
                     children: [
                       for (var i = 0; i < section.levels.length; i++) ...[
                         if (i > 0) SizedBox(height: narrow ? 10 : 14),
-                        _LevelHeader(
-                          c: c,
-                          l: l,
-                          section: section,
-                          level: section.levels[i],
-                          index: i,
-                          narrow: narrow,
-                        ),
+                        if (section.hasLevels)
+                          _LevelHeader(
+                            c: c,
+                            l: l,
+                            section: section,
+                            level: section.levels[i],
+                            index: i,
+                            narrow: narrow,
+                          )
+                        else
+                          Row(
+                            children: [
+                              Text(
+                                l.t('stations'),
+                                style: TextStyle(
+                                    fontSize: narrow ? 17 : 22,
+                                    fontWeight: FontWeight.w800),
+                              ),
+                              SizedBox(width: narrow ? 8 : 12),
+                              Expanded(
+                                child: Text(
+                                  l.t('lockedHint'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 15, color: AppColors.inkSoft),
+                                ),
+                              ),
+                            ],
+                          ),
                         SizedBox(height: narrow ? 2 : 6),
                         SizedBox(
                           height: narrow ? 208 : 250,
