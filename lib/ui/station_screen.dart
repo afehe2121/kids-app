@@ -106,6 +106,26 @@ class _StationScreenState extends State<StationScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.star_rounded, color: AppColors.sun, size: 20),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                l.t('goalLine'),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.ink),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
                         Text(
                           l.t(station.hintKey ?? 'hintProg1'),
                           textAlign: TextAlign.center,
@@ -195,6 +215,19 @@ class _StationScreenState extends State<StationScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star_rounded, color: AppColors.sun, size: 24),
+                      const SizedBox(width: 8),
+                      Text(
+                        l.t('goalLine'),
+                        style: const TextStyle(
+                            fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.ink),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   Text(
                     l.t(station.hintKey ?? 'hintProg1'),
                     textAlign: TextAlign.center,
@@ -476,10 +509,21 @@ class _Board extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cell = 84.0;
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: AnimatedContainer(
+      child: LayoutBuilder(builder: (context, constraints) {
+    // The board must fit the phone: five 84px cells are wider than a 390px
+    // screen, which cut the last column (and the star in it) off the edge.
+    const pad = 10.0;
+    const gap = 6.0;
+    final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 470.0;
+    var cell = (maxW - pad * 2 - gap * puzzle.cols) / puzzle.cols;
+    if (constraints.maxHeight.isFinite) {
+      final byHeight = (constraints.maxHeight - pad * 2 - gap * puzzle.rows) / puzzle.rows;
+      if (byHeight < cell) cell = byHeight;
+    }
+    cell = cell.clamp(34.0, 112.0);
+    return AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -506,7 +550,8 @@ class _Board extends StatelessWidget {
               ),
           ],
         ),
-      ),
+      );
+      }),
     );
   }
 }
@@ -522,14 +567,27 @@ class _Cell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The goal is the one cell that must never be mistaken for an empty one:
+    // its own warm tint and a thick gold edge, not just a small icon.
     return Container(
       width: size,
       height: size,
       margin: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: wall ? const Color(0xFFE2DDF0) : Colors.white,
+        color: wall
+            ? const Color(0xFFE2DDF0)
+            : goal
+                ? AppColors.sun.withValues(alpha: 0.22)
+                : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: wall ? const Color(0xFFCFC7E4) : const Color(0xFFEDE8FA), width: 2),
+        border: Border.all(
+          color: wall
+              ? const Color(0xFFCFC7E4)
+              : goal
+                  ? AppColors.sun
+                  : const Color(0xFFEDE8FA),
+          width: goal ? 3 : 2,
+        ),
       ),
       child: Center(
         child: robot
@@ -540,7 +598,7 @@ class _Cell extends StatelessWidget {
                 child: Icon(Icons.smart_toy_rounded, color: Colors.white, size: size * 0.42),
               )
             : goal
-                ? Icon(Icons.star_rounded, color: AppColors.sun, size: size * 0.55)
+                ? Icon(Icons.star_rounded, color: const Color(0xFFE8A317), size: size * 0.62)
                 : wall
                     ? Icon(Icons.block_rounded, color: const Color(0xFFB7ADD2), size: size * 0.4)
                     : null,
