@@ -165,6 +165,7 @@ class AppController extends ChangeNotifier {
   Timer? _itemTimer;
   ChildProgress? progress;
   SectionDef? currentSection;
+  LevelDef? currentLevel;
   String? currentStationId;
 
   int setupStep = 0;
@@ -407,6 +408,24 @@ class AppController extends ChangeNotifier {
   bool isUnlocked(SectionDef section, int index) =>
       index == 0 || isCompleted(section.stations[index - 1].id);
 
+  /// Inside a level the stages are sequential, exactly as a section's stations
+  /// used to be.
+  bool isStageUnlocked(LevelDef level, int index) =>
+      index == 0 || isCompleted(level.stations[index - 1].id);
+
+  int levelDoneCount(LevelDef level) =>
+      level.stations.where((s) => isCompleted(s.id)).length;
+
+  double levelRatio(LevelDef level) =>
+      level.stations.isEmpty ? 1 : levelDoneCount(level) / level.stations.length;
+
+  /// A level opens at 80% of the one before it. The first level is always open.
+  bool isLevelUnlocked(SectionDef section, LevelDef level) {
+    final i = section.levels.indexOf(level);
+    if (i <= 0) return true;
+    return levelRatio(section.levels[i - 1]) >= kLevelGate - 0.0001;
+  }
+
   int completedCount(SectionDef section) =>
       section.stations.where((s) => isCompleted(s.id)).length;
 
@@ -422,6 +441,8 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> openStation(StationDef station) async {
+    final section = currentSection;
+    currentLevel = section == null ? null : levelOfStation(section, station.id);
     currentStationId = station.id;
     screen = AppScreen.station;
     notifyListeners();
@@ -490,6 +511,20 @@ class AppController extends ChangeNotifier {
     final index = section.stations.indexWhere((s) => s.id == station.id);
     if (index < 0 || index + 1 >= section.stations.length) return null;
     return section.stations[index + 1];
+  }
+
+  StationDef? nextStageInLevel(LevelDef level, StationDef station) {
+    final index = level.stations.indexWhere((s) => s.id == station.id);
+    if (index < 0 || index + 1 >= level.stations.length) return null;
+    return level.stations[index + 1];
+  }
+
+  /// The level after this one, when finishing this stage has just opened it.
+  LevelDef? nextLevelAfter(SectionDef section, LevelDef level) {
+    final i = section.levels.indexOf(level);
+    if (i < 0 || i + 1 >= section.levels.length) return null;
+    final next = section.levels[i + 1];
+    return isLevelUnlocked(section, next) ? next : null;
   }
 
   // --- children -----------------------------------------------------------
