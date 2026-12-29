@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
 import '../core/theme.dart';
+import 'widgets/reciter_picker.dart';
 
 Future<void> showSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -112,6 +113,14 @@ class SettingsSheet extends StatelessWidget {
                       if (!context.mounted) return;
                       _toast(context, l.t(ok ? 'imported' : 'importFailed'));
                     },
+                  ),
+                  _Row(
+                    icon: Icons.mic_rounded,
+                    color: AppColors.purple,
+                    title: l.isArabic
+                        ? '${l.t('reciter')}: ${c.quran.reciter.ar}'
+                        : '${l.t('reciter')}: ${c.quran.reciter.en}',
+                    onTap: () => showReciterPicker(context),
                   ),
                   _Row(
                     icon: Icons.manage_accounts_rounded,

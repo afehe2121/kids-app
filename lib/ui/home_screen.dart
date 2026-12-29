@@ -180,12 +180,17 @@ class _SectionCard extends StatelessWidget {
     final total = section.stations.length;
     final ready = section.stations.any((s) => s.playable);
     final isCharts = section.id == kChartsSectionId;
+    final isQuran = section.id == kQuranSectionId;
     final chartsDone = c.todayTicked;
     final chartsTotal = c.todayMax;
     final iconBox = compact ? 42.0 : 56.0;
 
     return GestureDetector(
-      onTap: () => isCharts ? c.openCharts() : c.openSection(section),
+      onTap: () => isCharts
+          ? c.openCharts()
+          : isQuran
+              ? c.openQuran()
+              : c.openSection(section),
       child: Container(
         padding: EdgeInsets.all(compact ? 12 : 18),
         decoration: BoxDecoration(
@@ -258,6 +263,42 @@ class _SectionCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
                   value: chartsTotal == 0 ? 0 : chartsDone / chartsTotal,
+                  minHeight: compact ? 7 : 9,
+                  backgroundColor: section.color.withValues(alpha: 0.13),
+                  valueColor: AlwaysStoppedAnimation<Color>(section.color),
+                ),
+              ),
+            ] else if (isQuran) ...[
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      '${c.quran.surahs.length} ${l.t('surahsWord')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: compact ? 12 : 15,
+                        fontWeight: FontWeight.w700,
+                        color: section.color,
+                      ),
+                    ),
+                  ),
+                  if (!compact) ...[
+                    const Spacer(),
+                    Text(
+                      '${c.quran.saved.length} ${l.t('savedWord')}',
+                      style: const TextStyle(fontSize: 14, color: AppColors.inkSoft),
+                    ),
+                  ],
+                ],
+              ),
+              SizedBox(height: compact ? 5 : 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: c.quran.surahs.isEmpty
+                      ? 0
+                      : c.quran.saved.length / c.quran.surahs.length,
                   minHeight: compact ? 7 : 9,
                   backgroundColor: section.color.withValues(alpha: 0.13),
                   valueColor: AlwaysStoppedAnimation<Color>(section.color),

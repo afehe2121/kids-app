@@ -1,7 +1,7 @@
 name: kids_app
 description: "Rihla - a playful Arabic/English learning journey for kids, offline-first."
 publish_to: 'none'
-version: 0.5.0+7
+version: 0.6.0+8
 
 environment:
   sdk: ^3.14.4
@@ -27,6 +27,8 @@ flutter:
   assets:
     - assets/avatars/
     - assets/app_icon.png
+    - assets/quran/
+    - assets/quran/text/
   fonts:
     - family: Tajawal
       fonts:
@@ -38,3 +40,6 @@ flutter:
           weight: 700
         - asset: assets/fonts/Tajawal-ExtraBold.ttf
           weight: 800
+    - family: AmiriQuran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf

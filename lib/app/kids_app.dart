@@ -9,6 +9,8 @@ import '../ui/child_setup_screen.dart';
 import '../ui/guardian_sign_in_screen.dart';
 import '../ui/home_screen.dart';
 import '../ui/profile_picker_screen.dart';
+import '../ui/quran_player_screen.dart';
+import '../ui/quran_surahs_screen.dart';
 import '../ui/role_choice_screen.dart';
 import '../ui/section_screen.dart';
 import '../ui/station_screen.dart';
@@ -77,6 +79,8 @@ class RootView extends StatelessWidget {
       AppScreen.charts => const ChartsScreen(),
       AppScreen.chart => const ChartScreen(),
       AppScreen.chartEditor => const ChartEditorScreen(),
+      AppScreen.quranSurahs => const QuranSurahsScreen(),
+      AppScreen.quranPlayer => const QuranPlayerScreen(),
       AppScreen.welcome => const WelcomeScreen(),
       AppScreen.setup => const ChildSetupScreen(),
       AppScreen.picker => const ProfilePickerScreen(),

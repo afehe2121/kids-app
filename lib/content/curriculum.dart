@@ -81,6 +81,10 @@ class SectionDef {
 /// one unlocks when the one before it is completed.
 const String kChartsSectionId = 'charts';
 
+/// Section ids the home screen routes somewhere other than the
+/// generic station list.
+const String kQuranSectionId = 'quran';
+
 const List<SectionDef> kSections = [
   SectionDef(
     id: kChartsSectionId,

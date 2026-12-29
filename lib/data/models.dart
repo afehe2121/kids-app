@@ -200,22 +200,39 @@ class ChildProgress {
 }
 
 class AppSettings {
-  const AppSettings({this.isArabic = true, this.soundOn = true, this.activeChildId});
+  const AppSettings({
+    this.isArabic = true,
+    this.soundOn = true,
+    this.activeChildId,
+    this.reciterId = 'alafasy',
+  });
 
   final bool isArabic;
   final bool soundOn;
   final String? activeChildId;
 
-  AppSettings copyWith({bool? isArabic, bool? soundOn, String? activeChildId}) => AppSettings(
+  /// Who recites in the Quran section. Stored, not hard-coded, so the choice
+  /// survives a restart and another reciter needs no rebuild.
+  final String reciterId;
+
+  AppSettings copyWith({
+    bool? isArabic,
+    bool? soundOn,
+    String? activeChildId,
+    String? reciterId,
+  }) =>
+      AppSettings(
         isArabic: isArabic ?? this.isArabic,
         soundOn: soundOn ?? this.soundOn,
         activeChildId: activeChildId ?? this.activeChildId,
+        reciterId: reciterId ?? this.reciterId,
       );
 
   Map<String, Object?> toMap() => {
         'isArabic': isArabic,
         'soundOn': soundOn,
         'activeChildId': activeChildId,
+        'reciterId': reciterId,
       };
 
   factory AppSettings.fromMap(Map<String, Object?>? m) {
@@ -224,6 +241,7 @@ class AppSettings {
       isArabic: (m['isArabic'] as bool?) ?? true,
       soundOn: (m['soundOn'] as bool?) ?? true,
       activeChildId: m['activeChildId'] as String?,
+      reciterId: (m['reciterId'] as String?) ?? 'alafasy',
     );
   }
 }

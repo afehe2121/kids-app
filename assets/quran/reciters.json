@@ -1,0 +1,44 @@
+[
+ {
+  "id": "alafasy",
+  "ar": "مشاري العفاسي",
+  "en": "Mishary Alafasy",
+  "dir": "Alafasy_128kbps"
+ },
+ {
+  "id": "sudais",
+  "ar": "عبد الرحمن السديس",
+  "en": "Abdul Rahman Al-Sudais",
+  "dir": "Abdurrahmaan_As-Sudais_192kbps"
+ },
+ {
+  "id": "basit",
+  "ar": "عبد الباسط عبد الصمد",
+  "en": "Abdul Basit",
+  "dir": "Abdul_Basit_Murattal_192kbps"
+ },
+ {
+  "id": "husary",
+  "ar": "محمود خليل الحصري",
+  "en": "Mahmoud Al-Husary",
+  "dir": "Husary_128kbps"
+ },
+ {
+  "id": "minshawi",
+  "ar": "محمد صديق المنشاوي",
+  "en": "Al-Minshawi",
+  "dir": "Minshawy_Murattal_128kbps"
+ },
+ {
+  "id": "shatri",
+  "ar": "أبو بكر الشاطري",
+  "en": "Abu Bakr Ash-Shaatree",
+  "dir": "Abu_Bakr_Ash-Shaatree_128kbps"
+ },
+ {
+  "id": "ghamdi",
+  "ar": "سعد الغامدي",
+  "en": "Saad Al-Ghamdi",
+  "dir": "Ghamadi_40kbps"
+ }
+]

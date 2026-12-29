@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../content/charts.dart';
 import '../content/curriculum.dart';
+import '../content/quran.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/app_database.dart';
@@ -12,6 +13,7 @@ import '../data/chart_models.dart';
 import '../data/models.dart';
 import '../data/web_io.dart';
 import '../services/guardian_auth.dart';
+import '../services/quran_player.dart';
 import '../services/speech_service.dart';
 
 enum AppScreen {
@@ -28,6 +30,8 @@ enum AppScreen {
   charts,
   chart,
   chartEditor,
+  quranSurahs,
+  quranPlayer,
 }
 
 /// Progress for a profile that is still being created is kept under this id,
@@ -42,6 +46,13 @@ class AppController extends ChangeNotifier {
 
   /// The seam to whoever proves who the guardian is. Today a local stub.
   final GuardianAuth auth;
+
+  /// Listening state for the Quran section. Its changes flow through this
+  /// controller, so one notify repaints whatever is on screen.
+  late final QuranPlayer quran = QuranPlayer(onReciterChanged: _persistSettings)
+    ..addListener(notifyListeners);
+
+  String get reciterId => quran.reciter.id;
 
   AppScreen screen = AppScreen.boot;
   bool isArabic = true;
@@ -59,6 +70,43 @@ class AppController extends ChangeNotifier {
   /// out locks it again, so the password is asked every time a child hands the
   /// tablet over.
   bool guardianUnlocked = false;
+
+  // --- Quran section ------------------------------------------------------
+  Future<void> openQuran() async {
+    screen = AppScreen.quranSurahs;
+    notifyListeners();
+    await quran.refreshDownloads();
+  }
+
+  Future<void> openSurah(Surah surah) async {
+    screen = AppScreen.quranPlayer;
+    notifyListeners();
+    await quran.openSurah(surah);
+  }
+
+  void backFromQuranPlayer() {
+    quran.stop();
+    screen = AppScreen.quranSurahs;
+    notifyListeners();
+  }
+
+  void backFromQuran() {
+    quran.stop();
+    screen = AppScreen.home;
+    notifyListeners();
+  }
+
+  Future<void> setReciter(String id) async {
+    await quran.setReciter(id);
+    notifyListeners();
+  }
+
+  Future<void> _persistSettings() => db.saveSettings(AppSettings(
+        isArabic: isArabic,
+        soundOn: soundOn,
+        activeChildId: activeChild?.id,
+        reciterId: reciterId,
+      ));
 
   // --- charts state ---
   List<ChartTemplate> chartTemplates = const [];
@@ -105,6 +153,7 @@ class AppController extends ChangeNotifier {
     guardianAccounts = await auth.knownAccounts();
     guardian = await auth.current();
     await _loadChartTemplates();
+    await quran.load(settings.reciterId);
     final activeId = settings.activeChildId;
     activeChild = activeId == null ? null : childById(activeId);
     await _restoreLocation();
@@ -258,7 +307,7 @@ class AppController extends ChangeNotifier {
     children = await db.loadChildren();
     activeChild = child;
     await db.saveSettings(
-      AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: child.id),
+      AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: child.id, reciterId: reciterId),
     );
     progress = ChildProgress(childId: child.id, lastScreen: 'home', updatedAt: DateTime.now());
     await db.saveProgress(progress!);
@@ -403,7 +452,7 @@ class AppController extends ChangeNotifier {
     activeChild = child;
     progress = await db.loadProgress(child.id);
     await db.saveSettings(
-      AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: child.id),
+      AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: child.id, reciterId: reciterId),
     );
     await _resumeChild();
     notifyListeners();
@@ -420,7 +469,7 @@ class AppController extends ChangeNotifier {
     if (activeChild?.id == id) {
       activeChild = null;
       progress = null;
-      await db.saveSettings(AppSettings(isArabic: isArabic, soundOn: soundOn));
+      await db.saveSettings(AppSettings(isArabic: isArabic, soundOn: soundOn, reciterId: reciterId));
       if (screen != AppScreen.users) {
         screen = children.isEmpty ? AppScreen.welcome : AppScreen.picker;
       }
@@ -848,7 +897,7 @@ class AppController extends ChangeNotifier {
     isArabic = arabic;
     notifyListeners();
     await db.saveSettings(
-      AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: activeChild?.id),
+      AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: activeChild?.id, reciterId: reciterId),
     );
   }
 
@@ -857,7 +906,7 @@ class AppController extends ChangeNotifier {
     if (!soundOn) await speech.stop();
     notifyListeners();
     await db.saveSettings(
-      AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: activeChild?.id),
+      AppSettings(isArabic: isArabic, soundOn: soundOn, activeChildId: activeChild?.id, reciterId: reciterId),
     );
   }
 
