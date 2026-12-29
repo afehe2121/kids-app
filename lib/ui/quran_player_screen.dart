@@ -146,12 +146,21 @@ class _QuranPlayerScreenState extends State<QuranPlayerScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: _AyahCard(
+                        child: LayoutBuilder(
+                          builder: (context, box) => SingleChildScrollView(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(minHeight: box.maxHeight),
+                              child: Center(
+                                child: _AyahCard(
                           surah: surah,
                           index: q.index,
-                          text: q.loading || q.ayahs.isEmpty ? '' : q.ayahs[q.index],
-                          compact: compact,
-                          wide: wide,
+                                  text: q.loading || q.ayahs.isEmpty ? '' : q.ayahs[q.index],
+                                  compact: compact,
+                                  wide: wide,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                       SizedBox(height: compact ? 10 : 14),
@@ -223,6 +232,17 @@ class _AyahCard extends StatelessWidget {
     final l = c.l10n;
     final showBasmala = index == 0 && QuranContent.showsBasmala(surah.number);
 
+    // The ayah is the point of this screen: size it by how much text there is,
+    // so a short ayah fills the card and a long one still fits without the
+    // child squinting. The card hugs the text instead of stretching around it.
+    final length = text.length;
+    final double size;
+    if (compact) {
+      size = length <= 80 ? 34 : (length <= 160 ? 30 : (length <= 320 ? 26 : 23));
+    } else {
+      size = length <= 80 ? 46 : (length <= 160 ? 40 : (length <= 320 ? 34 : 28));
+    }
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 16 : 26),
@@ -238,6 +258,7 @@ class _AyahCard extends StatelessWidget {
         ],
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -262,55 +283,39 @@ class _AyahCard extends StatelessWidget {
               ),
             ],
           ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showBasmala) ...[
-                          SizedBox(height: compact ? 10 : 16),
-                          Text(
-                            QuranContent.basmala,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'AmiriQuran',
-                              fontSize: compact ? 18 : 24,
-                              color: AppColors.inkSoft,
-                            ),
-                          ),
-                          SizedBox(height: compact ? 8 : 12),
-                          Divider(color: AppColors.purple.withValues(alpha: 0.12)),
-                        ],
-                        SizedBox(height: compact ? 12 : 18),
-                        if (text.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 40),
-                            child: CircularProgressIndicator(),
-                          )
-                        else
-                          Text(
-                            text,
-                            textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontFamily: 'AmiriQuran',
-                              fontSize: compact ? 28 : (wide ? 40 : 34),
-                              height: 2.0,
-                              color: AppColors.ink,
-                            ),
-                          ),
-                        SizedBox(height: compact ? 10 : 16),
-                      ],
-                    ),
-                  ),
-                ),
+          if (showBasmala) ...[
+            SizedBox(height: compact ? 12 : 16),
+            Text(
+              QuranContent.basmala,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'AmiriQuran',
+                fontSize: compact ? 22 : 28,
+                color: AppColors.inkSoft,
               ),
             ),
-          ),
+            SizedBox(height: compact ? 6 : 10),
+            Divider(color: AppColors.purple.withValues(alpha: 0.12)),
+          ],
+          SizedBox(height: compact ? 14 : 18),
+          if (text.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                fontFamily: 'AmiriQuran',
+                fontSize: size,
+                height: 1.9,
+                color: AppColors.ink,
+              ),
+            ),
+          SizedBox(height: compact ? 10 : 14),
         ],
       ),
     );

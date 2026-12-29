@@ -30,7 +30,10 @@ jobs:
         run: flutter pub get
 
       - name: Build web (base-href /kids-app/)
-        run: flutter build web --release --base-href /kids-app/ --no-wasm-dry-run
+        run: flutter build web --release --base-href /kids-app/ --no-wasm-dry-run --no-web-resources-cdn
+
+      - name: Fill the offline cache list
+        run: python3 tools/make_sw.py
 
       - name: Disable Jekyll
         run: touch build/web/.nojekyll
