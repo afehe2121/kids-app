@@ -4,6 +4,7 @@ import '../services/app_modals.dart';
 import '../app/app_scope.dart';
 import '../core/theme.dart';
 import 'widgets/reciter_picker.dart';
+import '../core/version.dart';
 
 Future<void> showSettingsSheet(BuildContext context) {
   return showAppSheet<void>(
@@ -162,7 +163,7 @@ class SettingsSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          '${l.t('version')} 0.5.0',
+                          '${l.t('version')} $kAppVersion',
                           style: const TextStyle(fontSize: 14, color: AppColors.inkSoft),
                         ),
                       ],
