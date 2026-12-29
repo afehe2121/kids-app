@@ -24,11 +24,41 @@ class QuranPlayerScreen extends StatefulWidget {
 
 class _QuranPlayerScreenState extends State<QuranPlayerScreen> {
   final ScrollController _strip = ScrollController();
+  final ScrollController _ayahScroll = ScrollController();
   int _lastIndex = 0;
+  bool _overflow = false;
+  bool _atEnd = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ayahScroll.addListener(_refreshOverflow);
+  }
+
+  /// Whether the ayah needs more room than it has, and whether the reader has
+  /// already scrolled to the end of it. Both drive the "more below" hint, so a
+  /// child never reads a line that is cut off with nothing telling them why.
+  void _refreshOverflow() {
+    if (!mounted || !_ayahScroll.hasClients) return;
+    final position = _ayahScroll.position;
+    final overflow = position.maxScrollExtent > 2;
+    final atEnd = position.pixels >= position.maxScrollExtent - 4;
+    if (overflow != _overflow || atEnd != _atEnd) {
+      setState(() {
+        _overflow = overflow;
+        _atEnd = atEnd;
+      });
+    }
+  }
+
+  void _scheduleOverflowCheck() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshOverflow());
+  }
 
   @override
   void dispose() {
     _strip.dispose();
+    _ayahScroll.dispose();
     super.dispose();
   }
 
@@ -57,6 +87,7 @@ class _QuranPlayerScreenState extends State<QuranPlayerScreen> {
 
     if (surah == null) return const SizedBox.shrink();
     _followCurrent(q.index);
+    _scheduleOverflowCheck();
 
     return SafeArea(
       child: Padding(
@@ -146,21 +177,77 @@ class _QuranPlayerScreenState extends State<QuranPlayerScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, box) => SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight: box.maxHeight),
-                              child: Center(
-                                child: _AyahCard(
-                          surah: surah,
-                          index: q.index,
-                                  text: q.loading || q.ayahs.isEmpty ? '' : q.ayahs[q.index],
-                                  compact: compact,
-                                  wide: wide,
-                                ),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: LayoutBuilder(
+                                      builder: (context, box) => SingleChildScrollView(
+                                        controller: _ayahScroll,
+                                        child: ConstrainedBox(
+                                          constraints: BoxConstraints(minHeight: box.maxHeight),
+                                          child: Center(
+                                            child: _AyahCard(
+                                              surah: surah,
+                                              index: q.index,
+                                              text: q.loading || q.ayahs.isEmpty ? '' : q.ayahs[q.index],
+                                              compact: compact,
+                                              wide: wide,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (_overflow && !_atEnd)
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      child: IgnorePointer(
+                                        child: Container(
+                                          height: compact ? 46 : 58,
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: [
+                                                Colors.white.withValues(alpha: 0),
+                                                Colors.white,
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                          ),
+                            // The hint gets its own line under the text, so it
+                            // never sits on top of an ayah.
+                            if (_overflow && !_atEnd)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.keyboard_arrow_down_rounded,
+                                        size: 20, color: AppColors.purple),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      l.t('scrollForMore'),
+                                      style: TextStyle(
+                                        fontSize: compact ? 12 : 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.purple,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       SizedBox(height: compact ? 10 : 14),
@@ -315,7 +402,7 @@ class _AyahCard extends StatelessWidget {
                 color: AppColors.ink,
               ),
             ),
-          SizedBox(height: compact ? 10 : 14),
+          SizedBox(height: compact ? 18 : 24),
         ],
       ),
     );
